@@ -71,6 +71,11 @@ function md(d) { const x = parseD(d); return x ? `${x.getMonth() + 1}/${x.getDat
 function korDate(d) { const x = d instanceof Date ? d : parseD(d); return x ? `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일` : '20    년    월    일'; }
 function dayCount(a, b) { const x = parseD(a), y = parseD(b); return x && y && y >= x ? Math.round((y - x) / 864e5) + 1 : ''; }
 function today() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+/* 계획 기간 = 차시 날짜 중 가장 이른 날 ~ 가장 늦은 날 */
+function planSpan(pl) {
+  const ds = (pl.sessions || []).flatMap(x => [x.date, x.dateEnd]).filter(Boolean).sort();
+  return { start: ds[0] || '', end: ds[ds.length - 1] || '' };
+}
 function hm(t) { const x = new Date(t); return isNaN(x) ? '' : `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; }
 function hoursBetween(a, b) {
   if (!a || !b) return '';
@@ -176,7 +181,7 @@ function blankProject(type, lead) {
     v: 1, type,
     discovery: { date: '', time: '', place: '', answers: {} },
     plan: {
-      name: '', motive: '', startDate: '', endDate: '', place: '', target: '', activities: '', teacher: '',
+      name: '', motive: '', place: '', target: '', activities: '', teacher: '',
       sessions: [{ id: uid(), date: '', dateEnd: '', area: '', content: '', org: '(학교)', place: '', hours: '' }],
       safety: {}
     },
@@ -295,7 +300,6 @@ function vMConsent() {
     <h2>${esc(me.name)} 님, 이 계획서에 함께하나요?</h2>
     <table class="t consent">
       ${row('프로젝트명', `<b>${esc(info.name)}</b>`)}
-      ${row('활동 기간', info.startDate ? `${esc(fmtDate(info.startDate))} ~ ${esc(fmtDate(info.endDate))}` : '')}
       ${row('봉사 장소 / 대상', esc([info.place, info.target].filter(Boolean).join(' / ')))}
       ${row('동기 및 목표', nl(info.motive))}
       ${row('활동 내용', nl(info.activities))}
@@ -563,11 +567,6 @@ function tPlan() {
       <div class="row">${TYPES.map(([t]) => `<label class="chk" style="padding:2px 10px 2px 0"><input type="radio" name="ptype" data-b="type" value="${t}" ${p.type === t ? 'checked' : ''} ${ed ? '' : 'disabled'}><span>${t}형</span></label>`).join('')}</div></div>
     ${fld('프로젝트명(봉사활동명)', inp('plan.name', { ph: '예: 우리 동네 배리어프리 지도 만들기', ed }), { req: 1 })}
     ${fld('활동 동기 및 활동 목표', area('plan.motive', { rows: 4, ed, ph: '왜 이 활동을 하려는지, 무엇을 이루고 싶은지' }), { req: 1, hint: '동아리 특성, 진로·특기와 연계해 구체적으로 써요.' })}
-    <div class="grid g3">
-      ${fld('활동 시작일', inp('plan.startDate', { type: 'date', ed }), { req: 1 })}
-      ${fld('활동 종료일', inp('plan.endDate', { type: 'date', ed }), { req: 1 })}
-      <div class="f"><span class="l">기간</span><div style="padding-top:8px" id="planDays">${dayCount(pl.startDate, pl.endDate) ? dayCount(pl.startDate, pl.endDate) + '일간' : '—'}</div></div>
-    </div>
     <div class="grid g2">
       ${fld('봉사 장소', inp('plan.place', { ph: '예: 교내 및 학교 인근 지역', ed }), { req: 1 })}
       ${fld('봉사 대상(수혜 대상)', inp('plan.target', { ph: '예: 학교 학생·교직원, 인근 주민', ed }), { req: 1 })}
@@ -878,8 +877,6 @@ function checkPlan(p) {
   const t = s => String(s || '').trim();
   if (!t(pl.name)) e.push(['plan', '프로젝트명을 적어 주세요.']);
   if (!t(pl.motive)) e.push(['plan', '활동 동기 및 목표를 적어 주세요.']);
-  if (!pl.startDate || !pl.endDate) e.push(['plan', '활동 시작일과 종료일을 정해 주세요.']);
-  else if (pl.endDate < pl.startDate) e.push(['plan', '종료일이 시작일보다 빠릅니다.']);
   if (!t(pl.place)) e.push(['plan', '봉사 장소를 적어 주세요.']);
   if (!t(pl.target)) e.push(['plan', '봉사 대상(수혜 대상)을 적어 주세요.']);
   if (!t(pl.activities)) e.push(['plan', '활동 내용(주요 활동)을 적어 주세요.']);
@@ -887,7 +884,7 @@ function checkPlan(p) {
   (pl.sessions || []).forEach((x, i) => {
     if (!x.date || !t(x.content) || !(+x.hours > 0)) e.push(['plan', `${i + 1}차시의 날짜·내용·시간을 채워 주세요.`]);
     if (+x.hours > 8) e.push(['plan', `${i + 1}차시가 8시간을 넘습니다.`]);
-    if (x.date && pl.startDate && pl.endDate && (x.date < pl.startDate || x.date > pl.endDate)) w.push(['plan', `${i + 1}차시 날짜가 활동 기간 밖에 있어요.`]);
+    if (x.date && x.dateEnd && x.dateEnd < x.date) e.push(['plan', `${i + 1}차시의 끝나는 날짜가 시작 날짜보다 빠릅니다.`]);
   });
   if (!(pl.sessions || []).length) e.push(['plan', '세부 활동 계획을 한 차시 이상 적어 주세요.']);
   const st = students(p);
@@ -901,7 +898,7 @@ function checkPlan(p) {
 }
 function checkReport(p) {
   const e = [], w = [], t = s => String(s || '').trim();
-  const recs = p.records || [];
+  const recs = p.records || [], span = planSpan(p.plan || {});
   if (!recs.length) e.push(['records', '활동 기록이 하나도 없습니다.']);
   recs.forEach(r => {
     const d = md(r.date) || '날짜 없는 기록';
@@ -912,7 +909,7 @@ function checkReport(p) {
     if (!t(r.place)) e.push(['records', `${d}: 활동 장소를 적어 주세요.`]);
     if (!(r.attendees || []).length) e.push(['records', `${d}: 참여자를 체크해 주세요.`]);
     const pl = p.plan || {};
-    if (r.date && pl.startDate && pl.endDate && (r.date < pl.startDate || r.date > pl.endDate)) w.push(['records', `${d}: 승인된 활동 기간(${md(pl.startDate)}~${md(pl.endDate)}) 밖의 날짜예요.`]);
+    if (r.date && span.start && (r.date < span.start || r.date > span.end)) w.push(['records', `${d}: 승인된 계획의 차시 날짜(${md(span.start)}~${md(span.end)}) 밖이에요.`]);
     (r.attendees || []).forEach(id => { const m = (p.members || []).find(x => x.id === id); if (m && !t((r.evals || {})[id])) w.push(['records', `${d}: ${m.name || '참여자'}의 한줄평가가 비어 있어요.`]); });
   });
   if (!recs.some(r => (r.photos || []).length)) w.push(['records', '사진 등 증빙 자료가 하나도 없어요. 결과 심의에 증빙 자료가 필요합니다.']);
@@ -961,7 +958,7 @@ function printPlan(p) {
       <tr><th>프로젝트명</th><td colspan="6">${esc(pl.name)}</td></tr>
       <tr><th rowspan="${pairs.length + 1}">인적사항</th><th>학 번</th><th>성 명</th><th>비 고</th><th>학 번</th><th>성 명</th><th>비 고</th></tr>
       ${pairs.map(([a1, b1]) => `<tr>${cell(a1)}${cell(b1)}</tr>`).join('')}
-      <tr><th>활동 기간<br>및 시간</th><td colspan="6">${korDate(pl.startDate)}부터 ${korDate(pl.endDate)}까지 ( ${dayCount(pl.startDate, pl.endDate)} )일간, 총 ( ${total} )시간</td></tr>
+      <tr><th>활동 기간<br>및 시간</th><td colspan="6">${planSpan(pl).start ? `${korDate(planSpan(pl).start)}부터 ${korDate(planSpan(pl).end)}까지 ( ${dayCount(planSpan(pl).start, planSpan(pl).end)} )일간, ` : ''}총 ( ${total} )시간</td></tr>
       <tr><th>활동 동기 및<br>활동 목표</th><td colspan="6" class="pre">${esc(pl.motive)}</td></tr>
       <tr><th>활동 내용</th><td colspan="6" class="pre">${esc(pl.activities)}</td></tr>
       <tr><th>봉사 장소</th><td colspan="2">${esc(pl.place)}</td><th colspan="1">대상</th><td colspan="3">${esc(pl.target)}</td></tr>
@@ -1278,7 +1275,6 @@ app.addEventListener('input', e => {
   }
   if (/\.hours$/.test(path)) el.classList.toggle('bad', +el.value > 8);
   if (/^plan\.sessions\.\d+\.hours$/.test(path)) { const t = $('#planTotal'); if (t) t.textContent = `총 ${p.plan.sessions.length}차시 · ${coreRound(p.plan.sessions.reduce((s, x) => s + (+x.hours || 0), 0))}시간`; }
-  if (path === 'plan.startDate' || path === 'plan.endDate') { const d = $('#planDays'); const n = dayCount(p.plan.startDate, p.plan.endDate); if (d) d.textContent = n ? n + '일간' : '—'; }
   if (path === 'plan.name') $('#ptitle').textContent = v || '프로젝트명을 정해 주세요';
   if (path === 'report.neis') { const c = $('#neisCnt'); c.textContent = `${v.length}/50자`; c.classList.toggle('over', v.length > 50); $('#neisWarn').innerHTML = neisWarn(v); }
   if (/^records\.\d+\.hours$/.test(path)) { const c = $('#hourChips'); if (c) c.innerHTML = hoursChips(p); }
