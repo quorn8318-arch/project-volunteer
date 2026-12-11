@@ -322,7 +322,6 @@ function vTList() {
   <div class="bar">
     <div class="title">선생님 관리 화면</div><span class="sp"></span>
     <button data-act="trefresh">새로고침</button>
-    <button data-act="texport" title="학생 한 명당 한 줄: 학번, 이름, 봉사 시간, 나이스 활동내용">나이스 입력용 CSV</button>
     <button class="link" data-act="tlogout">로그아웃</button>
   </div>
   <div class="stats">
@@ -1132,16 +1131,6 @@ async function onClick(e) {
       }));
       break;
     }
-    case 'texport': return busy(el, async () => {
-      const rows = (await tapi('tExport')).rows;
-      const head = ['상태', '학번', '이름', '프로젝트명', '활동 시작일', '활동 종료일', '참여 횟수', '봉사 시간', '장소 또는 주관기관명', '활동내용(나이스)', '코드'];
-      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const csv = '﻿' + [head, ...rows.map(r => [r.status, r.sid, r.name, r.project, r.start, r.end, r.count, r.hours, r.org, r.neis, r.code])].map(x => x.map(q).join(',')).join('\r\n');
-      const a2 = document.createElement('a');
-      a2.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a2.download = `프로젝트봉사_나이스입력_${today()}.csv`; a2.click();
-      setTimeout(() => URL.revokeObjectURL(a2.href), 2000);
-    });
   }
 }
 app.addEventListener('click', onClick);
