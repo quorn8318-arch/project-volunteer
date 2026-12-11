@@ -175,3 +175,6 @@ table.t tr.click:hover td{background:#f6f8fd}
 .stat.blue .n{color:var(--pri)}
 .stat.green .n{color:var(--ok)}
 .teacher-page .demo{background:#e9effc;border-color:#c9d7f7;color:#1c3d85}
+.consent th{width:120px;white-space:nowrap;background:#f3f5f9;color:var(--ink);font-size:14px}
+.consent td{font-size:14.5px}
+@media (max-width:560px){.consent tr,.consent th,.consent td{display:block;width:auto}.consent th{border-bottom:none;padding-bottom:2px}}

@@ -240,10 +240,36 @@ function vHome() {
       <li>하루 활동 시간은 수업 시간을 포함해 <b>8시간 이내</b>입니다.</li>
       <li>무보수성·자발성·공익성·비영리성·비정파성·비종파성 원칙을 지켜야 합니다.</li>
     </ul>
+  </div>
+  <p style="text-align:center;margin-top:14px"><button class="link sm" data-act="showConsent">개인정보 수집·이용 안내</button></p>`;
+}
+
+/* 개인정보 수집·이용 동의서 (보유 기간: 해당 학년도 말) */
+function consentText() {
+  return `
+  <table class="t consent">
+    <tr><th>수집·이용 목적</th><td>프로젝트형 봉사활동 계획 심의·승인, 활동 지도·확인, 봉사활동 실적 인정 및 학교생활기록부 기재</td></tr>
+    <tr><th>수집 항목</th><td>학번, 성명, 소속, 봉사활동 계획서·활동 기록·한줄평가·평가·보고서 내용, 활동 사진(얼굴이 나올 수 있음)</td></tr>
+    <tr><th>보유·이용 기간</th><td><b>해당 학년도 말(2월 말)까지</b> 보관한 뒤 파기합니다. 학교생활기록부에 기재된 내용은 관련 법령에 따라 따로 관리됩니다.</td></tr>
+    <tr><th>보관 방법</th><td>${esc(SCHOOL)} 담당 교사의 구글 계정(구글 시트·드라이브)에 저장되며, 담당 교사만 열람합니다. 구글 서버는 국외에 있을 수 있습니다.</td></tr>
+    <tr><th>동의 거부 권리</th><td>동의하지 않을 수 있습니다. 다만 동의하지 않으면 이 앱으로 계획서·보고서를 제출할 수 없으니 담당 선생님과 다른 제출 방법을 상의해 주세요.</td></tr>
+  </table>
+  <p class="muted" style="font-size:13.5px;margin:8px 0 0">다른 사람이 나오는 사진은 찍힌 사람의 동의를 받은 뒤에 올려 주세요.</p>`;
+}
+function vConsent() {
+  return `
+  <div class="bar"><button class="link" data-act="go" data-v="home">← 처음으로</button></div>
+  <div class="card stack" style="max-width:720px">
+    <h2>개인정보 수집·이용 동의</h2>
+    <p class="muted" style="margin:0">프로젝트를 만들기 전에 아래 내용을 읽고 동의해 주세요. 함께하는 팀원은 ③ 참여자 명단에서 각자 동의합니다.</p>
+    ${consentText()}
+    <label class="chk" style="font-weight:600"><input type="checkbox" id="cagree"> 위 내용을 읽었으며 개인정보 수집·이용에 동의합니다. (필수)</label>
+    <div class="row"><span class="sp"></span><button class="pri" data-act="consentOk">동의하고 계속</button></div>
   </div>`;
 }
 
 function vNew() {
+  if (!S.consentAt) return vConsent();
   return `
   <div class="bar"><button class="link" data-act="go" data-v="home">← 처음으로</button></div>
   <div class="card stack" style="max-width:620px">
@@ -536,7 +562,7 @@ function tMembers() {
       <div>${ed && (p.members.length > 1) ? `<button class="sm bad" data-act="delMember" data-i="${i}" title="삭제">✕</button>` : ''}</div>
     </div>`).join('')}
   ${ed ? `<div style="margin-top:10px" class="row"><button data-act="addMember" data-role="학생">+ 학생 추가</button><button data-act="addMember" data-role="지도교사">+ 지도교사 추가</button></div>` : ''}
-  <p class="muted" style="font-size:13.5px">개인정보 동의: 봉사활동 운영과 학교생활기록부 기재를 위해 성명·학번·소속을 수집·이용하는 데 동의합니다. 각자 직접 확인하고 체크하세요.</p>
+  <div class="note" style="margin-top:12px;font-size:14px">팀원은 <button class="link sm" data-act="showConsent" style="padding:0">개인정보 수집·이용 동의서</button>를 <b>각자 읽고 본인이 직접</b> ‘동의함’에 체크하세요. 동의한 날짜가 함께 기록됩니다.</div>
 
   <h3 style="margin-top:22px">안전관리 체크리스트</h3>
   <p class="muted" style="margin-top:0">모두 확인해야 계획서를 제출할 수 있어요.</p>
@@ -898,7 +924,7 @@ function printPlan(p) {
     <table class="pt">
       <colgroup><col style="width:7%"><col style="width:12%"><col style="width:16%"><col style="width:14%"><col><col style="width:18%"></colgroup>
       <tr><th>연번</th><th>구분</th><th>성명</th><th>학번</th><th>소속</th><th>개인정보수집동의</th></tr>
-      ${(p.members || []).map((m, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(m.role)}</td><td class="c">${esc(m.name)}</td><td class="c">${esc(m.sid)}</td><td>${esc(m.org)}</td><td class="c">${m.consent ? '동의(앱에서 확인)' : ''}</td></tr>`).join('')}
+      ${(p.members || []).map((m, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(m.role)}</td><td class="c">${esc(m.name)}</td><td class="c">${esc(m.sid)}</td><td>${esc(m.org)}</td><td class="c">${m.consent ? '동의' + (m.consentAt ? ` (${new Date(m.consentAt).getMonth() + 1}/${new Date(m.consentAt).getDate()})` : '') : ''}</td></tr>`).join('')}
     </table>
     <h2 style="margin-top:6mm">1단계 발견하기 및 사전 준비하기</h2>
     <table class="pt">
@@ -1023,13 +1049,20 @@ async function onClick(e) {
   switch (a) {
     case 'go': S.view = el.dataset.v; render(); break;
     case 'closeModal': closeModal(); break;
+    case 'consentOk':
+      if (!$('#cagree').checked) { alertBox('동의가 필요해요', '동의서를 읽고 동의에 체크해야 프로젝트를 만들 수 있어요.'); return; }
+      S.consentAt = new Date().toISOString(); render(); break;
+    case 'showConsent': modal(`<h3>개인정보 수집·이용 동의서</h3>${consentText()}<div class="acts"><button class="pri" data-act="closeModal">닫기</button></div>`); break;
     case 'create': return busy(el, async () => {
+      if (!S.consentAt) { S.view = 'new'; render(); return; }
       const type = (document.querySelector('input[name=ntype]:checked') || {}).value;
       const sid = $('#nsid').value.trim(), name = $('#nname').value.trim(), pin = $('#npin').value.trim();
       if (!sid || !name) throw new Error('대표 학생의 학번과 이름을 적어 주세요.');
       if (!/^\d{4,6}$/.test(pin)) throw new Error('PIN은 숫자 4~6자리로 정해 주세요.');
       if (pin !== $('#npin2').value.trim()) throw new Error('PIN 두 개가 서로 다릅니다.');
-      const r = await api('create', { pin, project: blankProject(type, { sid, name }) });
+      const np = blankProject(type, { sid, name });
+      np.members[0].consent = true; np.members[0].consentAt = S.consentAt;
+      const r = await api('create', { pin, project: np });
       S.code = r.code; S.pin = pin; S.project = r.project; S.tab = 'discover';
       localStorage.setItem('pv-code', r.code);
       sessionStorage.setItem('pv-pin', JSON.stringify({ code: r.code, pin }));
@@ -1156,6 +1189,7 @@ app.addEventListener('input', e => {
   if (el.dataset.num !== undefined) v = el.value === '' ? '' : +el.value;
   setPath(p, path, v);
   let m;
+  if ((m = path.match(/^members\.(\d+)\.consent$/))) p.members[+m[1]].consentAt = v ? new Date().toISOString() : '';
   if ((m = path.match(/^records\.(\d+)\.(start|end)$/))) {
     const r = p.records[+m[1]], h = hoursBetween(r.start, r.end);
     if (h !== '') { r.hours = h; const hi = app.querySelector(`[data-b="records.${m[1]}.hours"]`); if (hi) { hi.value = h; hi.classList.toggle('bad', h > 8); } }
