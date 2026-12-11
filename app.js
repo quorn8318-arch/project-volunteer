@@ -44,8 +44,8 @@ const TYPES = [
 ];
 const ROLES = ['학생', '지도교사', '기타'];
 const TABS = [
-  ['discover', '① 문제 발견', '계획'], ['plan', '② 활동 계획서', '계획'], ['members', '③ 참여자·안전', '계획'],
-  ['records', '④ 활동 기록', '실행'], ['evaluate', '⑤ 활동 평가', '평가'], ['report', '⑥ 결과 보고서', '평가']
+  ['plan', '① 활동 계획서', '계획'], ['members', '② 참여자·안전', '계획'],
+  ['records', '③ 활동 기록', '실행'], ['evaluate', '④ 활동 평가', '평가'], ['report', '⑤ 결과 보고서', '평가']
 ];
 const STAGES = { prep: '1. 준비하기', act: '2. 활동하기', eval: '3. 평가하기' };
 const NEIS_BAD = ['깨달', '느꼈', '느낌', '배웠', '성장', '보람', '뿌듯', '감동'];
@@ -160,7 +160,7 @@ const tapi = (a, d = {}) => api(a, Object.assign({ password: S.tpw }, d));
 
 /* =================== 상태 =================== */
 const S = {
-  view: 'home', code: '', pin: '', project: null, tab: 'discover', teacherView: false,
+  view: 'home', code: '', pin: '', project: null, tab: 'plan', teacherView: false,
   dirty: false, saving: false, again: false, savedAt: null,
   tpw: sessionStorage.getItem('pv-tpw') || '', list: [], filter: 'todo', search: '',
   photos: {}, openRec: new Set(), newCode: ''
@@ -237,7 +237,7 @@ function vHome() {
     <h2 style="font-size:18px">진행 순서</h2>
     <div class="flow">
       <div class="st"><b>1. 계획</b>
-        <ul><li>문제 발견하기</li><li>활동 계획서·참여자 명단·안전 점검</li><li><b>팀원 전원 동의</b> → 승인 요청</li><li>봉사활동추진위원회 심의·승인</li></ul></div>
+        <ul><li>활동 계획서·참여자 명단·안전 점검</li><li><b>팀원 전원 동의</b> → 승인 요청</li><li>봉사활동추진위원회 심의·승인</li></ul></div>
       <div class="st"><b>2. 실행</b>
         <ul><li>지도교사 지도 아래 활동</li><li>활동한 날마다 <b>활동 기록</b></li><li>사진 등 증빙 자료 올리기</li></ul></div>
       <div class="st"><b>3. 평가</b>
@@ -446,7 +446,7 @@ function vStatus() {
   let msg = '', acts = '';
   const cmt = (r) => r && r.comment ? `<div style="margin-top:6px"><b>선생님 의견:</b> ${nl(r.comment)}</div>` : '';
   const submitLabel = solo(p) ? '계획서 제출하기' : '팀원 동의 받기';
-  if (s === 'draft') { msg = `<div class="note">①~③을 채운 뒤 <b>[${submitLabel}]</b>를 누르세요. ${solo(p) ? '대표 학생이 동의하면 바로 선생님께 승인 요청이 올라가요.' : '팀원이 <b>각자</b> 동의하면 선생님께 승인 요청이 자동으로 올라가요.'} 승인을 받은 뒤에 활동을 시작해야 봉사 실적으로 인정됩니다.</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">${submitLabel}</button>`; }
+  if (s === 'draft') { msg = `<div class="note">①·②를 채운 뒤 <b>[${submitLabel}]</b>를 누르세요. ${solo(p) ? '대표 학생이 동의하면 바로 선생님께 승인 요청이 올라가요.' : '팀원이 <b>각자</b> 동의하면 선생님께 승인 요청이 자동으로 올라가요.'} 승인을 받은 뒤에 활동을 시작해야 봉사 실적으로 인정됩니다.</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">${submitLabel}</button>`; }
   if (s === 'plan_returned') { msg = `<div class="note warn"><b>계획서 보완 요청</b>이 왔어요. 고친 뒤 다시 [${submitLabel}]를 누르세요. 팀원 동의는 다시 받아야 해요.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">고쳐서 ${submitLabel}</button>`; }
   if (s === 'plan_consent') {
     const left = students(p).filter(m => !m.consent).length;
@@ -456,8 +456,8 @@ function vStatus() {
       <div class="row" style="margin-top:8px">${consentList(p)}</div></div>`;
     acts = `<button data-act="reloadProject">동의 현황 새로고침</button><button data-act="unsubmit">제출 취소(받은 동의 초기화)</button>`;
   }
-  if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ④ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
-  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ④에 기록하고 사진을 올리세요. 활동을 마치면 ⑤·⑥을 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
+  if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ③ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
+  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④·⑤를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
   if (s === 'report_returned') { msg = `<div class="note warn"><b>보고서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.report)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">고쳐서 다시 제출하기</button>`; }
   if (s === 'report_submitted') { msg = `<div class="note">선생님이 결과 보고서를 검토하고 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
   if (s === 'done') { msg = `<div class="note ok"><b>봉사활동 실적이 인정되었습니다.</b> 수고했어요!${cmt(rv.report)}</div>`; }
@@ -534,7 +534,7 @@ function lockNote(kind) {
 }
 
 function vTab() {
-  return ({ discover: tDiscover, plan: tPlan, members: tMembers, records: tRecords, evaluate: tEvaluate, report: tReport }[S.tab] || tDiscover)();
+  return ({ discover: tDiscover, plan: tPlan, members: tMembers, records: tRecords, evaluate: tEvaluate, report: tReport }[S.tab] || tPlan)();
 }
 
 function tDiscover() {
@@ -556,7 +556,7 @@ function tPlan() {
   const p = P(), ed = planEd(), pl = p.plan;
   const total = coreRound((pl.sessions || []).reduce((s, x) => s + (+x.hours || 0), 0));
   return `${lockNote('plan')}
-  <h3>1단계 ② 활동 계획서</h3>
+  <h3>1단계 활동 계획서</h3>
   <p class="muted" style="margin-top:0">무엇을 왜 할지, 누구를 대상으로 어디서 언제 어떻게 할지가 드러나게 써요.</p>
   <div class="stack">
     <div class="f"><span class="l">봉사활동 유형 <em>*</em></span>
@@ -696,7 +696,7 @@ function vRecord(r, i, ed) {
 function tEvaluate() {
   const p = P(), ed = runEd();
   return `${lockNote('run')}
-  <h3>3단계 ① 활동 평가하기</h3>
+  <h3>3단계 활동 평가하기</h3>
   <p class="muted" style="margin-top:0">팀이 함께 돌아보고 정리해요.</p>
   <div class="stack">
     ${fld('잘된 점 / 아쉬운 점', area('evaluation.good', { rows: 4, ed }), { req: 1 })}
@@ -719,8 +719,8 @@ function tReport() {
   const allPhotos = recs.flatMap(r => (r.photos || []).map(ph => ({ ph, r })));
   const n = (rp.neis || '').length;
   return `${lockNote('run')}
-  <h3>3단계 ② 봉사활동 보고서</h3>
-  <p class="muted" style="margin-top:0">기간·횟수·시간·세부 활동은 ④ 활동 기록에서 자동으로 채워집니다.</p>
+  <h3>3단계 봉사활동 보고서</h3>
+  <p class="muted" style="margin-top:0">기간·횟수·시간·세부 활동은 ③ 활동 기록에서 자동으로 채워집니다.</p>
   <div class="stack">
     ${fld('활동 주제', inp('report.topic', { ph: '예: 분리배출 습관 변화를 통한 학교 환경 개선', ed }), { req: 1 })}
     <div class="box">
@@ -742,7 +742,7 @@ function tReport() {
         <div class="ph"><img data-photo="${esc(ph.id)}" alt="">
           <div class="cap"><span class="mini">${esc(md(r.date))} ${esc(ph.caption || '')}</span>
           ${sel('report.photoStage.' + ph.id, Object.values(STAGES), { ed, blank: '보고서에 넣지 않음' })}</div></div>`).join('')}</div>`
-        : '<div class="muted">④ 활동 기록에 사진을 올리면 여기서 고를 수 있어요.</div>'}
+        : '<div class="muted">③ 활동 기록에 사진을 올리면 여기서 고를 수 있어요.</div>'}
     </div>
   </div>`;
 }
@@ -876,7 +876,6 @@ function ask(title, body, ok = '확인', cls = 'pri', guard) {
 function checkPlan(p) {
   const e = [], w = [], pl = p.plan || {}, a = (p.discovery || {}).answers || {};
   const t = s => String(s || '').trim();
-  DQ.filter(q => q[2]).forEach(q => { if (!t(a[q[0]])) e.push(['discover', `“${q[1]}”에 답해 주세요.`]); });
   if (!t(pl.name)) e.push(['plan', '프로젝트명을 적어 주세요.']);
   if (!t(pl.motive)) e.push(['plan', '활동 동기 및 목표를 적어 주세요.']);
   if (!pl.startDate || !pl.endDate) e.push(['plan', '활동 시작일과 종료일을 정해 주세요.']);
@@ -987,12 +986,6 @@ function printPlan(p) {
       <tr><th>연번</th><th>구분</th><th>성명</th><th>학번</th><th>소속</th><th>개인정보수집동의</th></tr>
       ${(p.members || []).map((m, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(m.role)}</td><td class="c">${esc(m.name)}</td><td class="c">${esc(m.sid)}</td><td>${esc(m.org)}</td><td class="c">${m.consent ? '동의' + (m.consentAt ? ` (${new Date(m.consentAt).getMonth() + 1}/${new Date(m.consentAt).getDate()})` : '') : ''}</td></tr>`).join('')}
     </table>
-    <h2 style="margin-top:6mm">1단계 발견하기 및 사전 준비하기</h2>
-    <table class="pt">
-      <colgroup><col style="width:36%"><col></colgroup>
-      ${(p.discovery.date || p.discovery.place) ? `<tr><th>회의 일정·장소</th><td>${esc(fmtDate(p.discovery.date))} ${esc(p.discovery.time)} / ${esc(p.discovery.place)}</td></tr>` : ''}
-      ${DQ.map(([k, q]) => `<tr><th style="text-align:left">${esc(q)}</th><td class="pre">${esc(a[k])}</td></tr>`).join('')}
-    </table>
     <h2 style="margin-top:6mm">안전관리 체크리스트</h2>
     <table class="pt"><colgroup><col><col style="width:12%"></colgroup>
       ${SAFETY.map(([k, s]) => `<tr><td>${esc(s)}</td><td class="c">${(pl.safety || {})[k] ? '확인' : ''}</td></tr>`).join('')}
@@ -1035,7 +1028,7 @@ function printReport(p) {
   </div>
   <div class="pg">
     <h1>활 동 사 진</h1>
-    ${Object.keys(STAGES).map(k => { const ps = stagePhotos(k); return ps.length ? `<div class="blk"><h2>${STAGES[k]}</h2><div class="pphotos">${ps.map(fig).join('')}</div></div>` : ''; }).join('') || '<p>보고서에 넣을 사진을 ⑥ 결과 보고서에서 골라 주세요.</p>'}
+    ${Object.keys(STAGES).map(k => { const ps = stagePhotos(k); return ps.length ? `<div class="blk"><h2>${STAGES[k]}</h2><div class="pphotos">${ps.map(fig).join('')}</div></div>` : ''; }).join('') || '<p>보고서에 넣을 사진을 ⑤ 결과 보고서에서 골라 주세요.</p>'}
   </div>
   <div class="pg">
     <h1>활동 평가하기</h1>
@@ -1097,7 +1090,7 @@ async function busy(btn, fn) {
 }
 async function enterProject(code, pin, project) {
   S.code = code; S.pin = pin; S.project = project; S.teacherView = false; S.view = 'project'; S.dirty = false; S.savedAt = null; S.photos = {};
-  if (!S.tab) S.tab = 'discover';
+  if (!S.tab || !TABS.some(t => t[0] === S.tab)) S.tab = 'plan';
   localStorage.setItem('pv-code', code);
   sessionStorage.setItem('pv-pin', JSON.stringify({ code, pin }));
   render(); window.scrollTo(0, 0);
@@ -1132,7 +1125,7 @@ async function onClick(e) {
       if (!/^\d{4,6}$/.test(pin)) throw new Error('PIN은 숫자 4~6자리로 정해 주세요.');
       if (pin !== $('#npin2').value.trim()) throw new Error('PIN 두 개가 서로 다릅니다.');
       const r = await api('create', { pin, project: blankProject(type, { sid, name }) });
-      S.code = r.code; S.pin = pin; S.project = r.project; S.tab = 'discover';
+      S.code = r.code; S.pin = pin; S.project = r.project; S.tab = 'plan';
       localStorage.setItem('pv-code', r.code);
       sessionStorage.setItem('pv-pin', JSON.stringify({ code: r.code, pin }));
       S.view = 'created'; render();
@@ -1142,7 +1135,7 @@ async function onClick(e) {
       const code = $('#ocode').value.trim().toUpperCase(), pin = $('#opin').value.trim();
       if (!code || !pin) throw new Error('코드와 PIN을 모두 적어 주세요.');
       const r = await api('load', { code, pin });
-      S.tab = 'discover';
+      S.tab = 'plan';
       if (RUN_EDIT.includes(r.project.status) || r.project.status === 'report_submitted' || r.project.status === 'done') S.tab = 'records';
       enterProject(r.code, pin, r.project);
     });
@@ -1320,7 +1313,7 @@ app.addEventListener('keydown', e => {
   }
   const saved = JSON.parse(sessionStorage.getItem('pv-pin') || 'null');
   if (saved) {
-    try { const r = await api('load', saved); S.tab = sessionStorage.getItem('pv-tab') || 'discover'; return enterProject(r.code, saved.pin, r.project); }
+    try { const r = await api('load', saved); S.tab = sessionStorage.getItem('pv-tab') || 'plan'; return enterProject(r.code, saved.pin, r.project); }
     catch (e) { sessionStorage.removeItem('pv-pin'); }
   }
   render();
