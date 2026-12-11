@@ -1,7 +1,7 @@
 /*
  * 프로젝트형 봉사활동 제출함 — 공통 규칙
- * 이 파일은 화면(index.html)과 구글 Apps Script(Core.gs) 양쪽에서 똑같이 씁니다.
- * 고칠 때는 Apps Script의 Core.gs에도 그대로 붙여 넣으세요.
+ * 이 파일은 화면(app.js)과 구글 Apps Script 서버 양쪽에서 똑같이 씁니다.
+ * 고친 뒤에는 apps-script/build.ps1로 Code.gs를 다시 만들어 Apps Script에 붙여 넣고 새 버전으로 배포하세요.
  */
 
 var PLAN_EDIT = ['draft', 'plan_returned'];            // 계획서·명단을 고칠 수 있는 상태
@@ -9,6 +9,7 @@ var RUN_EDIT = ['plan_approved', 'report_returned'];    // 활동 기록·평가
 
 var STATUS_LABEL = {
   draft: '계획서 작성 중',
+  plan_consent: '팀원 동의 대기',
   plan_submitted: '계획서 제출(검토 중)',
   plan_returned: '계획서 보완 요청',
   plan_approved: '계획 승인(활동 중)',
@@ -41,14 +42,41 @@ function coreSave(old, nw, force) {
   return d;
 }
 
+function coreStudents(d) { return (d.members || []).filter(function (m) { return m.role === '학생'; }); }
+
+function coreResetConsent(d) {
+  coreStudents(d).forEach(function (m) { m.consent = false; m.consentAt = ''; });
+}
+
+/* 학생 전원이 동의했으면 선생님께 승인 요청(계획서 제출)으로 넘긴다 */
+function coreCheckAllConsent(d) {
+  var st = coreStudents(d);
+  if (d.status === 'plan_consent' && st.length && st.every(function (m) { return m.consent; })) {
+    d.status = 'plan_submitted';
+    d.review = d.review || {};
+    d.review.plan = d.review.plan || {};
+    d.review.plan.submittedAt = coreNow();
+    coreLog(d, '학생', '팀원 전원 동의 → 계획서 승인 요청');
+  }
+  return d;
+}
+
+/* 계획서: 대표가 [팀원 동의 받기]를 누르면 동의를 새로 받기 시작(대표 동의는 이때 함께) */
 function coreSubmit(d, stage) {
   d.review = d.review || {};
   if (stage === 'plan') {
     if (PLAN_EDIT.indexOf(d.status) < 0) throw new Error('지금은 계획서를 제출할 수 없는 상태입니다.');
     if (!d.plan || !d.plan.name) throw new Error('프로젝트명을 먼저 적어 주세요.');
-    d.status = 'plan_submitted';
-    d.review.plan = { submittedAt: coreNow() };
-    coreLog(d, '학생', '계획서 제출');
+    var st = coreStudents(d);
+    var lead = st.filter(function (m) { return m.leader; })[0] || st[0];
+    if (!lead) throw new Error('학생 참여자가 없습니다.');
+    coreResetConsent(d);
+    lead.consent = true;
+    lead.consentAt = coreNow();
+    d.status = 'plan_consent';
+    d.review.plan = { consentRequestedAt: coreNow() };
+    coreLog(d, '학생', '계획서 완성, 팀원 동의 요청 (대표 ' + (lead.name || '') + ' 동의)');
+    coreCheckAllConsent(d);
   } else if (stage === 'report') {
     if (RUN_EDIT.indexOf(d.status) < 0) throw new Error('지금은 보고서를 제출할 수 없는 상태입니다.');
     if (!d.records || !d.records.length) throw new Error('활동 기록이 하나도 없습니다.');
@@ -60,7 +88,10 @@ function coreSubmit(d, stage) {
 }
 
 function coreUnsubmit(d) {
-  if (d.status === 'plan_submitted') { d.status = 'draft'; coreLog(d, '학생', '계획서 제출 취소'); }
+  if (d.status === 'plan_consent' || d.status === 'plan_submitted') {
+    d.status = 'draft'; coreResetConsent(d);
+    coreLog(d, '학생', '계획서 제출 취소(받은 동의 초기화)');
+  }
   else if (d.status === 'report_submitted') { d.status = 'plan_approved'; coreLog(d, '학생', '보고서 제출 취소'); }
   else throw new Error('선생님이 이미 검토했거나 제출한 것이 없어 취소할 수 없습니다.');
   return d;
@@ -81,6 +112,43 @@ function coreReview(d, stage, decision, comment) {
   d.review[stage] = { submittedAt: prev.submittedAt || '', decision: decision, comment: comment || '', at: coreNow() };
   coreLog(d, '교사', (stage === 'plan' ? '계획서 ' : '보고서 ') + (decision === 'approve' ? (stage === 'plan' ? '승인' : '실적 인정') : '보완 요청'));
   return d;
+}
+
+/* 팀원 본인 확인: 명단의 학생 중 학번·이름이 같은 사람 */
+function coreFindMember(d, sid, name) {
+  var n = function (s) { return String(s || '').replace(/\s/g, ''); };
+  sid = n(sid); name = n(name);
+  if (!sid || !name) throw new Error('학번과 이름을 모두 적어 주세요.');
+  var m = coreStudents(d).filter(function (x) { return n(x.sid) === sid && n(x.name) === name; })[0];
+  if (!m) throw new Error('이 프로젝트의 참여자 명단에서 그 학번·이름을 찾을 수 없습니다. 대표 학생에게 명단을 확인해 달라고 하세요.');
+  return m;
+}
+
+/* 팀원 동의 화면에 보여 줄 계획서 요약(PIN 없이 보이므로 필요한 것만) */
+function coreConsentInfo(d, sid, name) {
+  var me = coreFindMember(d, sid, name);
+  var pl = d.plan || {};
+  return {
+    status: d.status, me: { name: me.name, sid: me.sid, consent: !!me.consent, consentAt: me.consentAt || '' },
+    type: d.type, name: pl.name || '', motive: pl.motive || '', startDate: pl.startDate || '', endDate: pl.endDate || '',
+    place: pl.place || '', target: pl.target || '', activities: pl.activities || '', teacher: pl.teacher || '',
+    sessions: (pl.sessions || []).map(function (s) { return { date: s.date, dateEnd: s.dateEnd, content: s.content, place: s.place, hours: s.hours }; }),
+    students: coreStudents(d).map(function (m) { return { name: m.name, leader: !!m.leader, consent: !!m.consent }; })
+  };
+}
+
+function coreConsent(d, sid, name) {
+  var me = coreFindMember(d, sid, name);
+  if (d.status !== 'plan_consent') {
+    if (me.consent) return d;
+    throw new Error('지금은 동의를 받는 단계가 아닙니다. 대표 학생이 계획서를 완성해 [팀원 동의 받기]를 눌러야 합니다.');
+  }
+  if (!me.consent) {
+    me.consent = true;
+    me.consentAt = coreNow();
+    coreLog(d, '학생', (me.name || '') + ' 개인정보 수집·이용 동의');
+  }
+  return coreCheckAllConsent(d);
 }
 
 function coreRound(n) { return Math.round((+n || 0) * 10) / 10; }

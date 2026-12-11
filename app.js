@@ -116,6 +116,8 @@ const Demo = {
       case 'save': r = auth(); return { ok: true, project: write(r, coreSave(r.data, q.project, !!q.force)) };
       case 'submit': r = auth(); return { ok: true, project: write(r, coreSubmit(clone(r.data), q.stage)) };
       case 'unsubmit': r = auth(); return { ok: true, project: write(r, coreUnsubmit(clone(r.data))) };
+      case 'consentInfo': r = must(); return { ok: true, code: key, info: coreConsentInfo(r.data, q.sid, q.name) };
+      case 'consent': r = must(); d = write(r, coreConsent(clone(r.data), q.sid, q.name)); return { ok: true, code: key, info: coreConsentInfo(d, q.sid, q.name) };
       case 'uploadPhoto': {
         r = auth();
         if (RUN_EDIT.indexOf(r.data.status) < 0) throw new Error('지금은 사진을 올릴 수 없는 상태입니다.');
@@ -188,7 +190,7 @@ function blankProject(type, lead) {
 const app = $('#app');
 function render() {
   const v = S.view;
-  app.innerHTML = v === 'home' ? vHome() : v === 'new' ? vNew() : v === 'created' ? vCreated() : v === 'open' ? vOpen()
+  app.innerHTML = v === 'home' ? vHome() : v === 'new' ? vNew() : v === 'created' ? vCreated() : v === 'open' ? vOpen() : v === 'mconsent' ? vMConsent()
     : v === 'tlogin' ? vTLogin() : v === 'tlist' ? vTList() : v === 'project' ? vProject() : '';
   afterRender();
 }
@@ -211,7 +213,7 @@ function vHome() {
     <h1>프로젝트형 봉사활동 제출함</h1>
     <p>${esc(SCHOOL)} · 학교 속, 자기주도적 프로젝트형 봉사활동</p>
   </section>
-  <div class="cards3 two">
+  <div class="cards3">
     <div class="card">
       <h2>새 프로젝트 시작</h2>
       <p class="muted">팀 대표 한 명이 만들고, 나오는 <b>프로젝트 코드</b>와 <b>PIN</b>을 팀원과 나눠요.</p>
@@ -224,12 +226,18 @@ function vHome() {
       <div class="sp"></div>
       <button class="pri" data-act="go" data-v="open">코드로 열기</button>
     </div>
+    <div class="card">
+      <h2>팀원 동의하기</h2>
+      <p class="muted">대표가 계획서를 완성했으면, 팀원은 코드와 <b>내 학번·이름</b>으로 계획서를 보고 개인정보 수집·이용에 동의해요.</p>
+      <div class="sp"></div>
+      <button class="pri" data-act="go" data-v="mconsent">동의하러 가기</button>
+    </div>
   </div>
   <div class="card" style="margin-top:16px">
     <h2 style="font-size:18px">진행 순서</h2>
     <div class="flow">
       <div class="st"><b>1. 계획</b>
-        <ul><li>문제 발견하기</li><li>활동 계획서·참여자 명단</li><li>안전 점검 → <b>계획서 제출</b></li><li>봉사활동추진위원회 심의·승인</li></ul></div>
+        <ul><li>문제 발견하기</li><li>활동 계획서·참여자 명단·안전 점검</li><li><b>팀원 전원 동의</b> → 승인 요청</li><li>봉사활동추진위원회 심의·승인</li></ul></div>
       <div class="st"><b>2. 실행</b>
         <ul><li>지도교사 지도 아래 활동</li><li>활동한 날마다 <b>활동 기록</b></li><li>사진 등 증빙 자료 올리기</li></ul></div>
       <div class="st"><b>3. 평가</b>
@@ -256,20 +264,52 @@ function consentText() {
   </table>
   <p class="muted" style="font-size:13.5px;margin:8px 0 0">다른 사람이 나오는 사진은 찍힌 사람의 동의를 받은 뒤에 올려 주세요.</p>`;
 }
-function vConsent() {
-  return `
-  <div class="bar"><button class="link" data-act="go" data-v="home">← 처음으로</button></div>
-  <div class="card stack" style="max-width:720px">
-    <h2>개인정보 수집·이용 동의</h2>
-    <p class="muted" style="margin:0">프로젝트를 만들기 전에 아래 내용을 읽고 동의해 주세요. 함께하는 팀원은 ③ 참여자 명단에서 각자 동의합니다.</p>
+/* 팀원 동의하기: 코드 + 학번·이름 → 계획서 요약과 동의서 → 동의 */
+function vMConsent() {
+  const mc = S.mc || {}, info = mc.info;
+  const back = `<div class="bar"><button class="link" data-act="mcHome">← 처음으로</button></div>`;
+  if (!info) return `${back}
+  <div class="card stack" style="max-width:460px">
+    <h2>팀원 동의하기</h2>
+    <p class="muted" style="margin:0">대표 학생이 알려 준 <b>프로젝트 코드</b>와 <b>내 학번·이름</b>을 넣으면 계획서를 보고 개인정보 수집·이용에 동의할 수 있어요.</p>
+    <label class="f"><span class="l">프로젝트 코드(6자리)</span><input id="mcode" maxlength="6" style="text-transform:uppercase;letter-spacing:.15em" value="${esc(mc.code || '')}" autofocus></label>
+    <div class="grid g2">
+      <label class="f"><span class="l">내 학번</span><input id="msid" inputmode="numeric" value="${esc(mc.sid || '')}"></label>
+      <label class="f"><span class="l">내 이름</span><input id="mname" value="${esc(mc.name || '')}"></label>
+    </div>
+    <div class="row"><span class="sp"></span><button class="pri" data-act="mcheck">확인</button></div>
+  </div>`;
+  const me = info.me;
+  const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+  let state;
+  if (me.consent) {
+    state = `<div class="note ok"><b>${esc(hm(me.consentAt))}에 동의했어요.</b> ${info.status === 'plan_consent' ? `아직 동의하지 않은 팀원이 있어요. 모두 동의하면 선생님께 승인 요청이 자동으로 올라갑니다.` : '팀원 모두 동의해서 선생님께 계획서 승인 요청이 올라갔어요.'}</div>`;
+  } else if (info.status === 'plan_consent') {
+    state = `<label class="chk" style="font-weight:600"><input type="checkbox" id="magree"> 계획서를 확인했고, <span class="nw">개인정보 수집·이용에</span> <span class="nw">동의합니다. (필수)</span></label>
+      <div class="row"><span class="sp"></span><button class="pri" data-act="mconsent">동의합니다</button></div>`;
+  } else {
+    state = `<div class="note warn">아직 동의를 받는 단계가 아니에요. 대표 학생이 계획서를 완성하고 <b>[팀원 동의 받기]</b>를 누른 뒤에 다시 들어와 주세요.</div>`;
+  }
+  return `${back}
+  <div class="card stack" style="max-width:760px">
+    <h2>${esc(me.name)} 님, 이 계획서에 함께하나요?</h2>
+    <table class="t consent">
+      ${row('프로젝트명', `<b>${esc(info.name)}</b>`)}
+      ${row('활동 기간', info.startDate ? `${esc(fmtDate(info.startDate))} ~ ${esc(fmtDate(info.endDate))}` : '')}
+      ${row('봉사 장소 / 대상', esc([info.place, info.target].filter(Boolean).join(' / ')))}
+      ${row('동기 및 목표', nl(info.motive))}
+      ${row('활동 내용', nl(info.activities))}
+      ${row('차시별 계획', info.sessions.map((s, i) => `${i + 1}. ${esc(md(s.date))}${s.dateEnd ? '~' + esc(md(s.dateEnd)) : ''} ${esc(s.content)} ${s.hours ? `(${s.hours}시간)` : ''}`).join('<br>'))}
+      ${row('지도교사', esc(info.teacher))}
+      ${row('참여 학생', info.students.map(s => `${esc(s.name)}${s.leader ? '(대표)' : ''} ${s.consent ? '✓' : '<span class="muted">대기</span>'}`).join(', '))}
+    </table>
+    <h3 style="font-size:16px">개인정보 수집·이용 동의서</h3>
     ${consentText()}
-    <label class="chk" style="font-weight:600"><input type="checkbox" id="cagree"> 위 내용을 읽었으며 개인정보 수집·이용에 동의합니다. (필수)</label>
-    <div class="row"><span class="sp"></span><button class="pri" data-act="consentOk">동의하고 계속</button></div>
+    ${state}
   </div>`;
 }
 
 function vNew() {
-  if (!S.consentAt) return vConsent();
   return `
   <div class="bar"><button class="link" data-act="go" data-v="home">← 처음으로</button></div>
   <div class="card stack" style="max-width:620px">
@@ -328,12 +368,12 @@ function vTLogin() {
 const FILTERS = [
   ['todo', '검토할 것', s => s === 'plan_submitted' || s === 'report_submitted'],
   ['all', '전체', () => true],
-  ['planning', '계획 작성 중', s => s === 'draft' || s === 'plan_returned'],
+  ['planning', '계획 작성·동의 중', s => s === 'draft' || s === 'plan_returned' || s === 'plan_consent'],
   ['running', '활동 중', s => s === 'plan_approved' || s === 'report_returned'],
   ['done', '완료', s => s === 'done']
 ];
 function statusChip(s) {
-  const cls = { plan_submitted: 'blue', report_submitted: 'blue', plan_returned: 'orange', report_returned: 'orange', plan_approved: 'green', done: 'green' }[s] || '';
+  const cls = { plan_submitted: 'blue', report_submitted: 'blue', plan_returned: 'orange', plan_consent: 'orange', report_returned: 'orange', plan_approved: 'green', done: 'green' }[s] || '';
   return `<span class="chip ${cls}">${esc(STATUS_LABEL[s] || s)}</span>`;
 }
 function vTList() {
@@ -391,17 +431,32 @@ function vProject() {
   <section class="tab" id="tabBody">${vTab()}</section>`;
 }
 
-function stepIndex(s) { return { draft: 0, plan_returned: 0, plan_submitted: 1, plan_approved: 2, report_returned: 2, report_submitted: 3, done: 5 }[s] ?? 0; }
+function stepIndex(s) { return { draft: 0, plan_returned: 0, plan_consent: 1, plan_submitted: 2, plan_approved: 3, report_returned: 3, report_submitted: 4, done: 6 }[s] ?? 0; }
+
+/* 학생별 동의 현황 */
+function consentList(p) {
+  return students(p).map(m => `<span class="chip ${m.consent ? 'green' : ''}">${esc(m.name || '(이름)')}${m.leader ? '(대표)' : ''} ${m.consent ? '✓ 동의' : '대기'}</span>`).join(' ');
+}
+const solo = p => students(p).length <= 1;
 
 function vStatus() {
   const p = P(), s = p.status, rv = p.review || {};
   const idx = stepIndex(s);
-  const steps = ['계획서 작성', '계획 승인', '활동 기록', '보고서 제출', '실적 인정'];
+  const steps = ['계획서 작성', '팀원 동의', '계획 승인', '활동 기록', '보고서 제출', '실적 인정'];
   let msg = '', acts = '';
   const cmt = (r) => r && r.comment ? `<div style="margin-top:6px"><b>선생님 의견:</b> ${nl(r.comment)}</div>` : '';
-  if (s === 'draft') { msg = `<div class="note">①~③을 채운 뒤 <b>계획서를 제출</b>하세요. 승인을 받은 뒤에 활동을 시작해야 봉사 실적으로 인정됩니다.</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">계획서 제출하기</button>`; }
-  if (s === 'plan_returned') { msg = `<div class="note warn"><b>계획서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">고쳐서 다시 제출하기</button>`; }
-  if (s === 'plan_submitted') { msg = `<div class="note">선생님이 계획서를 검토하고 있어요. 승인되면 ④ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
+  const submitLabel = solo(p) ? '계획서 제출하기' : '팀원 동의 받기';
+  if (s === 'draft') { msg = `<div class="note">①~③을 채운 뒤 <b>[${submitLabel}]</b>를 누르세요. ${solo(p) ? '대표 학생이 동의하면 바로 선생님께 승인 요청이 올라가요.' : '팀원이 <b>각자</b> 동의하면 선생님께 승인 요청이 자동으로 올라가요.'} 승인을 받은 뒤에 활동을 시작해야 봉사 실적으로 인정됩니다.</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">${submitLabel}</button>`; }
+  if (s === 'plan_returned') { msg = `<div class="note warn"><b>계획서 보완 요청</b>이 왔어요. 고친 뒤 다시 [${submitLabel}]를 누르세요. 팀원 동의는 다시 받아야 해요.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="plan">고쳐서 ${submitLabel}</button>`; }
+  if (s === 'plan_consent') {
+    const left = students(p).filter(m => !m.consent).length;
+    msg = `<div class="note warn"><b>팀원 동의를 기다리고 있어요</b> (남은 사람 ${left}명)<br>
+      팀원에게 알려 주세요: 학생 사이트 첫 화면 <b>[팀원 동의하기]</b> → 코드 <b style="letter-spacing:.1em">${esc(S.code)}</b> + 자기 학번·이름 → 동의.
+      모두 동의하면 선생님께 승인 요청이 자동으로 올라가요.
+      <div class="row" style="margin-top:8px">${consentList(p)}</div></div>`;
+    acts = `<button data-act="reloadProject">동의 현황 새로고침</button><button data-act="unsubmit">제출 취소(받은 동의 초기화)</button>`;
+  }
+  if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ④ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
   if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ④에 기록하고 사진을 올리세요. 활동을 마치면 ⑤·⑥을 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
   if (s === 'report_returned') { msg = `<div class="note warn"><b>보고서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.report)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">고쳐서 다시 제출하기</button>`; }
   if (s === 'report_submitted') { msg = `<div class="note">선생님이 결과 보고서를 검토하고 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
@@ -437,6 +492,7 @@ function vTeacherPanel() {
     <details style="margin-top:6px"><summary class="muted" style="cursor:pointer">보고서 다시 열기</summary>
     <textarea id="tcomment" rows="2" placeholder="고칠 점"></textarea>
     <div class="row" style="margin-top:8px"><button class="bad" data-act="treview" data-stage="report" data-d="return">보고서 보완 요청</button></div></details>`;
+  else if (s === 'plan_consent') body = `<div><b>팀원 동의를 받는 중입니다.</b> 학생 모두 동의하면 자동으로 ‘계획서 제출(검토 중)’이 됩니다.</div><div class="row" style="margin-top:6px">${consentList(p)}</div>`;
   else body = `<div>학생이 ${s === 'draft' || s === 'plan_returned' ? '계획서를' : '보고서를'} 작성하고 있습니다.</div>`;
   const hist = (p.history || []).slice().reverse();
   return `
@@ -468,6 +524,7 @@ function fld(label, ctl, o = {}) {
 function lockNote(kind) {
   if (S.teacherView) return '';
   const s = P().status;
+  if (kind === 'plan' && s === 'plan_consent') return `<div class="note" style="margin-bottom:14px">팀원 동의를 받는 중이라 고칠 수 없어요. 고치려면 위의 <b>제출 취소</b>를 누르세요(받은 동의는 초기화돼요).</div>`;
   if (kind === 'plan' && !PLAN_EDIT.includes(s)) return `<div class="note" style="margin-bottom:14px">계획서를 제출해서 지금은 고칠 수 없어요. ${s === 'plan_submitted' ? '검토 전이면 위의 <b>제출 취소</b>로 다시 고칠 수 있어요.' : '고쳐야 하면 선생님께 보완 요청을 부탁하세요.'}</div>`;
   if (kind === 'run' && !RUN_EDIT.includes(s)) {
     if (['draft', 'plan_returned', 'plan_submitted'].includes(s)) return `<div class="note warn" style="margin-bottom:14px">계획서가 <b>승인된 뒤에</b> 쓸 수 있어요. 승인 전에 한 활동은 봉사 실적으로 인정되지 않습니다.</div>`;
@@ -549,7 +606,7 @@ function tMembers() {
   const p = P(), ed = planEd();
   return `${lockNote('plan')}
   <h3>참여자 명단</h3>
-  <p class="muted" style="margin-top:0">함께하는 학생 모두와 지도교사를 적어요. 대표 학생을 한 명 골라 주세요.</p>
+  <p class="muted" style="margin-top:0">함께하는 학생 모두와 지도교사를 적어요. 대표 학생을 한 명 골라 주세요. 학번·이름은 팀원이 동의할 때 본인 확인에 쓰이니 정확히 적어 주세요.</p>
   <div class="mem head"><div>구분</div><div>성명</div><div>학번</div><div>소속(학교·동아리 등)</div><div>대표</div><div>개인정보 동의</div><div></div></div>
   ${(p.members || []).map((m, i) => `
     <div class="mem" style="margin-top:8px">
@@ -558,11 +615,13 @@ function tMembers() {
       <div>${inp(`members.${i}.sid`, { ph: m.role === '학생' ? '학번' : '', ed: ed && m.role === '학생' })}</div>
       <div>${inp(`members.${i}.org`, { ph: '소속', ed })}</div>
       <div>${m.role === '학생' ? `<label class="chk"><input type="radio" name="leader" data-act="leader" data-i="${i}" ${m.leader ? 'checked' : ''} ${ed ? '' : 'disabled'}> 대표</label>` : ''}</div>
-      <div><label class="chk"><input type="checkbox" data-b="members.${i}.consent" ${m.consent ? 'checked' : ''} ${ed ? '' : 'disabled'}> 동의함</label></div>
+      <div>${m.role !== '학생' ? '<span class="muted">—</span>' : m.consent ? `<span class="chip green" title="${esc(hm(m.consentAt))}">✓ ${esc(hm(m.consentAt))}</span>` : `<span class="chip">${['draft', 'plan_returned'].includes(p.status) ? '제출 후 받음' : '대기'}</span>`}</div>
       <div>${ed && (p.members.length > 1) ? `<button class="sm bad" data-act="delMember" data-i="${i}" title="삭제">✕</button>` : ''}</div>
     </div>`).join('')}
   ${ed ? `<div style="margin-top:10px" class="row"><button data-act="addMember" data-role="학생">+ 학생 추가</button><button data-act="addMember" data-role="지도교사">+ 지도교사 추가</button></div>` : ''}
-  <div class="note" style="margin-top:12px;font-size:14px">팀원은 <button class="link sm" data-act="showConsent" style="padding:0">개인정보 수집·이용 동의서</button>를 <b>각자 읽고 본인이 직접</b> ‘동의함’에 체크하세요. 동의한 날짜가 함께 기록됩니다.</div>
+  <div class="note" style="margin-top:12px;font-size:14px"><b>개인정보 동의는 이렇게 받아요.</b> 대표가 계획서를 완성해 <b>[${solo(p) ? '계획서 제출하기' : '팀원 동의 받기'}]</b>를 누르면서 먼저 동의합니다.
+    ${solo(p) ? '' : '그다음 팀원이 학생 사이트 첫 화면의 <b>[팀원 동의하기]</b>에서 코드와 자기 학번·이름으로 계획서를 보고 <b>각자 직접</b> 동의합니다. 모두 동의하면 선생님께 승인 요청이 자동으로 올라가요.'}
+    <button class="link sm" data-act="showConsent" style="padding:0">동의서 내용 보기</button></div>
 
   <h3 style="margin-top:22px">안전관리 체크리스트</h3>
   <p class="muted" style="margin-top:0">모두 확인해야 계획서를 제출할 수 있어요.</p>
@@ -803,10 +862,13 @@ function modal(html) {
 }
 function closeModal() { const o = $('#ov'); if (o) o.remove(); }
 function alertBox(title, body) { modal(`<h3>${title}</h3><div>${body}</div><div class="acts"><button class="pri" data-act="closeModal">확인</button></div>`); }
-function ask(title, body, ok = '확인', cls = 'pri') {
+function ask(title, body, ok = '확인', cls = 'pri', guard) {
   return new Promise(res => {
     const ov = modal(`<h3>${title}</h3><div>${body}</div><div class="acts"><button data-r="0">취소</button><button class="${cls}" data-r="1">${ok}</button></div>`);
-    ov.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { closeModal(); res(b.dataset.r === '1'); }));
+    ov.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.r === '1' && guard && !guard()) return;
+      closeModal(); res(b.dataset.r === '1');
+    }));
   });
 }
 
@@ -832,7 +894,6 @@ function checkPlan(p) {
   const st = students(p);
   if (!st.length) e.push(['members', '학생 참여자가 없습니다.']);
   st.forEach((m, i) => { if (!t(m.name) || !t(m.sid)) e.push(['members', `학생 ${i + 1}의 성명과 학번을 채워 주세요.`]); });
-  (p.members || []).forEach(m => { if (t(m.name) && !m.consent) e.push(['members', `${m.name}: 개인정보 수집·이용 동의에 체크해 주세요.`]); });
   if (!st.some(m => m.leader)) e.push(['members', '대표 학생을 골라 주세요.']);
   if (p.type === '모둠' && st.length < 2) w.push(['members', '모둠형인데 학생이 1명입니다.']);
   if (p.type === '개인' && st.length > 1) w.push(['members', '개인형인데 학생이 여러 명입니다.']);
@@ -1049,20 +1110,28 @@ async function onClick(e) {
   switch (a) {
     case 'go': S.view = el.dataset.v; render(); break;
     case 'closeModal': closeModal(); break;
-    case 'consentOk':
-      if (!$('#cagree').checked) { alertBox('동의가 필요해요', '동의서를 읽고 동의에 체크해야 프로젝트를 만들 수 있어요.'); return; }
-      S.consentAt = new Date().toISOString(); render(); break;
     case 'showConsent': modal(`<h3>개인정보 수집·이용 동의서</h3>${consentText()}<div class="acts"><button class="pri" data-act="closeModal">닫기</button></div>`); break;
+    case 'mcHome': S.mc = null; S.view = 'home'; render(); break;
+    case 'mcheck': return busy(el, async () => {
+      const code = $('#mcode').value.trim().toUpperCase(), sid = $('#msid').value.trim(), name = $('#mname').value.trim();
+      if (!code || !sid || !name) throw new Error('코드, 학번, 이름을 모두 적어 주세요.');
+      S.mc = { code, sid, name };
+      const r = await api('consentInfo', { code, sid, name });
+      S.mc.info = r.info; render(); window.scrollTo(0, 0);
+    });
+    case 'mconsent': return busy(el, async () => {
+      if (!$('#magree').checked) throw new Error('계획서와 동의서를 읽고 동의에 체크해 주세요.');
+      const r = await api('consent', { code: S.mc.code, sid: S.mc.sid, name: S.mc.name });
+      S.mc.info = r.info; render(); window.scrollTo(0, 0);
+      toast(r.info.status === 'plan_consent' ? '동의했어요. 다른 팀원의 동의를 기다리고 있어요.' : '동의했어요. 팀원 모두 동의해서 선생님께 승인 요청이 올라갔어요.', 5000);
+    });
     case 'create': return busy(el, async () => {
-      if (!S.consentAt) { S.view = 'new'; render(); return; }
       const type = (document.querySelector('input[name=ntype]:checked') || {}).value;
       const sid = $('#nsid').value.trim(), name = $('#nname').value.trim(), pin = $('#npin').value.trim();
       if (!sid || !name) throw new Error('대표 학생의 학번과 이름을 적어 주세요.');
       if (!/^\d{4,6}$/.test(pin)) throw new Error('PIN은 숫자 4~6자리로 정해 주세요.');
       if (pin !== $('#npin2').value.trim()) throw new Error('PIN 두 개가 서로 다릅니다.');
-      const np = blankProject(type, { sid, name });
-      np.members[0].consent = true; np.members[0].consentAt = S.consentAt;
-      const r = await api('create', { pin, project: np });
+      const r = await api('create', { pin, project: blankProject(type, { sid, name }) });
       S.code = r.code; S.pin = pin; S.project = r.project; S.tab = 'discover';
       localStorage.setItem('pv-code', r.code);
       sessionStorage.setItem('pv-pin', JSON.stringify({ code: r.code, pin }));
@@ -1113,16 +1182,37 @@ async function onClick(e) {
       const { e: errs, w } = stage === 'plan' ? checkPlan(p) : checkReport(p);
       const what = stage === 'plan' ? '계획서' : '결과 보고서';
       if (errs.length) { modal(`<h3>${what}를 제출하기 전에 채워 주세요 (${errs.length}개)</h3>${issueList(errs)}${w.length ? `<p class="muted">확인해 볼 것</p>${issueList(w)}` : ''}<div class="acts"><button class="pri" data-act="closeModal">확인</button></div>`); return; }
-      const ok = await ask(`${what} 제출`, `${w.length ? `<p>확인해 볼 것이 있어요.</p>${issueList(w)}` : ''}<p>제출하면 선생님이 검토하는 동안 ${stage === 'plan' ? '계획서와 명단을' : '활동 기록과 보고서를'} 고칠 수 없어요. 제출할까요?</p>`, '제출하기');
+      const warn = w.length ? `<p>확인해 볼 것이 있어요.</p>${issueList(w)}` : '';
+      let ok;
+      if (stage === 'plan') {
+        const lead = students(p).find(m => m.leader) || students(p)[0] || {};
+        ok = await ask(solo(p) ? '계획서 제출' : '팀원 동의 받기', `${warn}
+          <p><b>대표 ${esc(lead.name || '')}</b>의 개인정보 수집·이용 동의를 받습니다.</p>
+          <div style="max-height:40vh;overflow:auto">${consentText()}</div>
+          <label class="chk" style="font-weight:600;margin-top:8px"><input type="checkbox" id="lagree"> <span class="nw">위 동의서에 동의합니다. (필수)</span></label>
+          <p class="muted">${solo(p) ? '동의하면 바로 선생님께 승인 요청이 올라가요.' : '이제부터 계획서와 명단을 고칠 수 없고, 팀원이 각자 동의하면 선생님께 승인 요청이 자동으로 올라가요.'}</p>`,
+          solo(p) ? '동의하고 제출' : '동의하고 팀원 동의 받기', 'pri', () => {
+            if ($('#lagree').checked) return true;
+            const l = $('#lagree').closest('label'); l.style.color = 'var(--bad)'; l.scrollIntoView({ block: 'nearest' }); return false;
+          });
+      } else {
+        ok = await ask(`${what} 제출`, `${warn}<p>제출하면 선생님이 검토하는 동안 활동 기록과 보고서를 고칠 수 없어요. 제출할까요?</p>`, '제출하기');
+      }
       if (!ok) return;
       const r = await sapi('submit', { stage });
-      S.project = r.project; render(); toast(`${what}를 제출했어요.`);
+      S.project = r.project; render();
+      toast(stage === 'report' ? '결과 보고서를 제출했어요.' : r.project.status === 'plan_consent' ? `팀원에게 코드 ${S.code}로 [팀원 동의하기]를 하라고 알려 주세요.` : '선생님께 계획서 승인 요청을 보냈어요.', 6000);
     });
     case 'unsubmit': return busy(el, async () => {
-      if (!(await ask('제출 취소', '제출을 취소하고 다시 고칠까요? 고친 뒤 다시 제출해야 합니다.', '제출 취소'))) return;
+      if (!(await ask('제출 취소', p.status === 'plan_consent' || p.status === 'plan_submitted' ? '제출을 취소하고 다시 고칠까요? <b>지금까지 받은 개인정보 동의는 모두 초기화</b>되어, 고친 뒤 다시 동의를 받아야 합니다.' : '제출을 취소하고 다시 고칠까요? 고친 뒤 다시 제출해야 합니다.', '제출 취소'))) return;
       const r = await sapi('unsubmit'); S.project = r.project; render();
     });
     case 'print': return busy(el, () => doPrint(el.dataset.kind));
+    case 'reloadProject': return busy(el, async () => {
+      if (!(await saveNow())) return;
+      const r = await sapi('load'); S.project = r.project; S.dirty = false; render();
+      toast(r.project.status === 'plan_consent' ? '아직 동의하지 않은 팀원이 있어요.' : '팀원 모두 동의해서 승인 요청이 올라갔어요.');
+    });
     case 'conflictReload': return busy(el, async () => {
       closeModal(); const r = await sapi('load'); S.project = r.project; S.dirty = false; render(); toast('최신 내용을 불러왔어요.');
     });
@@ -1140,7 +1230,7 @@ async function onClick(e) {
       const r = await tapi('tLoad', { code: el.dataset.code });
       S.code = r.code; S.project = r.project; S.teacherView = true; S.photos = {}; S.view = 'project';
       const st = r.project.status;
-      S.tab = ['draft', 'plan_returned', 'plan_submitted'].includes(st) ? 'plan' : st === 'plan_approved' ? 'records' : 'report';
+      S.tab = ['draft', 'plan_returned', 'plan_consent', 'plan_submitted'].includes(st) ? 'plan' : st === 'plan_approved' ? 'records' : 'report';
       render(); window.scrollTo(0, 0);
     });
     case 'tback': return busy(el, async () => { S.list = (await tapi('tList')).list; S.project = null; S.teacherView = false; S.view = 'tlist'; render(); });
@@ -1189,7 +1279,6 @@ app.addEventListener('input', e => {
   if (el.dataset.num !== undefined) v = el.value === '' ? '' : +el.value;
   setPath(p, path, v);
   let m;
-  if ((m = path.match(/^members\.(\d+)\.consent$/))) p.members[+m[1]].consentAt = v ? new Date().toISOString() : '';
   if ((m = path.match(/^records\.(\d+)\.(start|end)$/))) {
     const r = p.records[+m[1]], h = hoursBetween(r.start, r.end);
     if (h !== '') { r.hours = h; const hi = app.querySelector(`[data-b="records.${m[1]}.hours"]`); if (hi) { hi.value = h; hi.classList.toggle('bad', h > 8); } }
