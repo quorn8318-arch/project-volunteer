@@ -1121,7 +1121,21 @@ async function enterProject(code, pin, project) {
   if (!S.tab || !TABS.some(t => t[0] === S.tab)) S.tab = 'plan';
   localStorage.setItem('pv-code', code);
   sessionStorage.setItem('pv-pin', JSON.stringify({ code, pin }));
+  const fixed = fillSessionDefaults(project);
   render(); window.scrollTo(0, 0);
+  if (fixed) markDirty();
+}
+
+/* 예전에 만든 차시의 빈 주관기관·장소를 기본값으로 채움(계획서를 고칠 수 있을 때만) */
+function fillSessionDefaults(p) {
+  if (!p || !PLAN_EDIT.includes(p.status) || IS_TEACHER) return false;
+  let changed = false;
+  (p.plan.sessions || []).forEach(x => {
+    const o = String(x.org || '').trim();
+    if (!o || o === '(학교)' || o === SCHOOL) { x.org = '(학교)' + SCHOOL; changed = true; }
+    if (!String(x.place || '').trim()) { x.place = '교내'; changed = true; }
+  });
+  return changed;
 }
 
 async function onClick(e) {
