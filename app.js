@@ -975,7 +975,7 @@ function printPlan(p) {
   const ss = pl.sessions || [];
   const total = coreRound(ss.reduce((s, x) => s + (+x.hours || 0), 0));
   const pairs = []; for (let i = 0; i < Math.max(2, st.length); i += 2) pairs.push([st[i], st[i + 1]]);
-  const cell = m => m ? `<td class="c">${esc(m.sid)}</td><td class="c">${esc(m.name)}</td><td class="c">${m.leader ? '대표' : ''}</td>` : '<td></td><td></td><td></td>';
+  const cell = m => m ? `<td class="c">${esc(m.sid)}</td><td class="c">${esc(m.name)}${m.leader ? ' (대표)' : ''}</td><td class="c"></td>` : '<td></td><td></td><td></td>';
   const lead = st.find(m => m.leader) || st[0] || {};
   const sub = (p.review && p.review.plan && p.review.plan.submittedAt) ? new Date(p.review.plan.submittedAt) : new Date();
   const mdS = d => { const x = parseD(d); return x ? `${x.getMonth() + 1}/${x.getDate()} (${WD[x.getDay()]})` : ''; };
