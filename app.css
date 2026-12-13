@@ -196,3 +196,4 @@ table.t tr.click:hover td{background:#f6f8fd}
 #print.rep .sign td{height:11mm}
 #print.rep .pphotos img{height:56mm}
 #print.rep .blk{margin-bottom:3mm}
+table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} @media (max-width:560px){table.sesslist th:nth-child(3),table.sesslist td:nth-child(3){display:none}}

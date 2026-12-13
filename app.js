@@ -665,17 +665,40 @@ function hoursChips(p) {
 
 function tRecords() {
   const p = P(), ed = runEd();
-  const recs = (p.records || []).map((r, i) => ({ r, i })).sort((a, b) => String(b.r.date).localeCompare(String(a.r.date)));
+  const recs = (p.records || []).map((r, i) => ({ r, i })).sort((a, b) => (sessNo(p, a.r) || 99) - (sessNo(p, b.r) || 99) || String(a.r.date).localeCompare(String(b.r.date)));
   const total = coreRound((p.records || []).reduce((s, r) => s + (+r.hours || 0), 0));
   return `${lockNote('run')}
   <h3>2단계 활동 기록하기</h3>
-  <p class="muted" style="margin-top:0">활동한 날마다 하나씩 기록해요. 반복 활동은 기간으로 묶어 써도 됩니다(예: 4월 1주~5월 2주). 참여한 사람을 체크하고 각자 한줄평가(잘된 점/아쉬운 점)를 남겨요.</p>
+  <p class="muted" style="margin-top:0">계획서에 쓴 차시별로 활동한 뒤 <b>[기록하기]</b>를 눌러 기록해요. 날짜·시간·장소·계획한 내용이 미리 채워지니 실제와 다르면 고치세요. 참여한 사람을 체크하고 각자 한줄평가(잘된 점/아쉬운 점)를 남겨요.</p>
+  ${planSessionList(p, ed)}
   <div class="row" style="margin-bottom:6px">
     <b>기록 ${(p.records || []).length}회 · 총 ${total}시간</b>
-    <span class="sp"></span>${ed ? '<button class="pri" data-act="addRecord">+ 활동 기록 추가</button>' : ''}
+    <span class="sp"></span>${ed ? '<button data-act="addRecord">+ 계획에 없던 활동 추가</button>' : ''}
   </div>
   <div class="row" id="hourChips">${hoursChips(p)}</div>
   ${recs.length ? recs.map(({ r, i }) => vRecord(r, i, ed)).join('') : '<div class="empty">아직 활동 기록이 없습니다.</div>'}`;
+}
+
+/* 기록이 몇 차시 것인지(계획서 차시 순서) */
+function sessNo(p, r) {
+  const k = r && r.sessionId ? (p.plan.sessions || []).findIndex(x => x.id === r.sessionId) : -1;
+  return k >= 0 ? k + 1 : 0;
+}
+/* 계획서 차시 목록: 차시·날짜·시간·계획 내용 + 기록 여부 */
+function planSessionList(p, ed) {
+  const ss = p.plan.sessions || [];
+  if (!ss.length) return '';
+  return `<div class="box" style="margin-bottom:12px">
+    <div style="font-weight:700;margin-bottom:6px">계획한 차시 (${ss.filter(x => (p.records || []).some(r => r.sessionId === x.id)).length}/${ss.length} 기록)</div>
+    <table class="t sesslist">
+      <tr><th>차시</th><th>날짜</th><th>시간</th><th>계획한 활동 내용</th><th></th></tr>
+      ${ss.map((x, k) => {
+        const ri = (p.records || []).findIndex(r => r.sessionId === x.id);
+        const act = ri >= 0 ? `<button class="sm" data-act="openRec" data-rid="${esc(p.records[ri].id)}">✓ 기록함 · 보기</button>`
+          : ed ? `<button class="sm pri" data-act="recSession" data-sid="${esc(x.id)}">기록하기</button>` : '<span class="muted">기록 전</span>';
+        return `<tr><td class="c">${k + 1}</td><td class="c nw">${esc(md(x.date) || '—')}</td><td class="c">${x.hours ? esc(x.hours) + '시간' : ''}</td><td>${esc(x.content || '')}</td><td class="c nw">${act}</td></tr>`;
+      }).join('')}
+    </table></div>`;
 }
 
 function vRecord(r, i, ed) {
@@ -684,7 +707,7 @@ function vRecord(r, i, ed) {
   const open = S.openRec.has(r.id);
   return `
   <details class="rec" data-rid="${r.id}" ${open ? 'open' : ''}>
-    <summary><span>${esc(md(r.date) || '날짜 미정')}${r.dateEnd ? ' ~ ' + esc(md(r.dateEnd)) : ''}</span>
+    <summary>${sessNo(p, r) ? `<span class="chip blue">${sessNo(p, r)}차시</span>` : (r.sessionId === undefined ? '' : '<span class="chip">계획 외</span>')}<span>${esc(md(r.date) || '날짜 미정')}${r.dateEnd ? ' ~ ' + esc(md(r.dateEnd)) : ''}</span>
       <span class="chip">${r.hours ? r.hours + '시간' : '시간 미정'}</span>
       <span class="muted" style="font-weight:400">${esc(first)}</span>
       <span class="sp"></span>${(r.photos || []).length ? `<span class="chip">사진 ${r.photos.length}</span>` : ''}</summary>
@@ -1226,8 +1249,21 @@ async function onClick(e) {
       markDirty(); rerenderTab(); break;
     }
     case 'addRecord': {
-      const r = { id: uid(), date: today(), dateEnd: '', start: '', end: '', hours: '', place: ((p.plan.sessions || [])[0] || {}).place || '교내', content: '', attendees: students(p).map(m => m.id), evals: {}, photos: [] };
+      const r = { id: uid(), sessionId: '', date: today(), dateEnd: '', start: '', end: '', hours: '', place: ((p.plan.sessions || [])[0] || {}).place || '교내', content: '', attendees: students(p).map(m => m.id), evals: {}, photos: [] };
       p.records.push(r); S.openRec.add(r.id); markDirty(); rerenderTab(); break;
+    }
+    case 'recSession': {
+      const x = (p.plan.sessions || []).find(s => s.id === el.dataset.sid); if (!x) break;
+      if ((p.records || []).some(r => r.sessionId === x.id)) break;
+      const r = { id: uid(), sessionId: x.id, date: x.date || today(), dateEnd: '', start: '', end: '', hours: x.hours || '', place: x.place || '교내', content: x.content || '', attendees: students(p).map(m => m.id), evals: {}, photos: [] };
+      p.records.push(r); S.openRec.add(r.id); markDirty(); rerenderTab();
+      setTimeout(() => { const d = app.querySelector(`details[data-rid="${r.id}"]`); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      break;
+    }
+    case 'openRec': {
+      S.openRec.add(el.dataset.rid); rerenderTab();
+      setTimeout(() => { const d = app.querySelector(`details[data-rid="${el.dataset.rid}"]`); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 50);
+      break;
     }
     case 'delRecord': {
       const r = p.records[+el.dataset.i];
