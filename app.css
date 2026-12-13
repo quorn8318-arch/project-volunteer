@@ -186,3 +186,13 @@ table.t tr.click:hover td{background:#f6f8fd}
 .submit .who{text-align:right;margin-right:12mm}
 .submit .to{font-size:15pt;font-weight:700;margin-top:8mm}
 .pt tr.nw th{white-space:nowrap;padding-left:1mm;padding-right:1mm}
+
+/* 보고서 인쇄: 여백·글자 작게(각 장은 fitPages로 한 장에 맞춤) */
+#print.rep .pg h1{font-size:16pt;margin:2mm 0 3mm}
+#print.rep .pg h2{font-size:11.5pt;margin:0 0 2mm}
+#print.rep .pt{margin-bottom:2.5mm}
+#print.rep .pt th,#print.rep .pt td{font-size:9pt;padding:3px 5px;line-height:1.35}
+#print.rep .sign{margin-bottom:1mm}
+#print.rep .sign td{height:11mm}
+#print.rep .pphotos img{height:56mm}
+#print.rep .blk{margin-bottom:3mm}

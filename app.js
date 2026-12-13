@@ -1082,6 +1082,19 @@ function printReport(p) {
     ${(r.photos || []).length ? `<div class="pphotos">${r.photos.map(fig).join('')}</div>` : ''}
   </div>`).join('')}`;
 }
+/* 보고서: 여백 8mm, 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 */
+const REP_MARGIN = 8;   // mm
+function fitPages(pr) {
+  const MM = 96 / 25.4, availH = (297 - REP_MARGIN * 2 - 3) * MM;
+  const keep = pr.getAttribute('style') || '';
+  pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - REP_MARGIN * 2}mm;font-size:10.5pt;background:#fff`;
+  pr.querySelectorAll('.pg').forEach(pg => {
+    pg.style.zoom = '';
+    let z = 1;
+    for (let k = 0; k < 40 && pg.getBoundingClientRect().height > availH; k++) { z -= 0.02; pg.style.zoom = z.toFixed(2); }
+  });
+  pr.setAttribute('style', keep);
+}
 async function doPrint(kind) {
   await saveNow();
   const p = P();
@@ -1091,10 +1104,15 @@ async function doPrint(kind) {
   if (imgs.length) toast('사진을 불러오는 중…', 30000);
   await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { } }));
   await Promise.all(imgs.map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; })));
+  pr.classList.toggle('rep', kind !== 'plan');
+  if (kind !== 'plan') fitPages(pr);
   toast(kind === 'plan' ? '계획서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.' : '보고서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.');
   const old = document.title;
   document.title = `${kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서'}_${p.plan.name || S.code}`;
+  const ps = document.createElement('style');
+  if (kind !== 'plan') { ps.textContent = `@media print{@page{size:A4;margin:${REP_MARGIN}mm}}`; document.head.appendChild(ps); }
   window.print();
+  ps.remove();
   document.title = old;
 }
 
