@@ -196,7 +196,7 @@ function blankProject(type, lead) {
     discovery: { date: '', time: '', place: '', answers: {} },
     plan: {
       topic: '', name: '', motive: '', startDate: '', endDate: '', activities: '', teacher: '',
-      sessions: [{ id: uid(), date: '', dateEnd: '', area: '', content: '', org: SCHOOL, place: '교내', hours: '' }],
+      sessions: [{ id: uid(), date: '', dateEnd: '', area: '', content: '', org: '(학교)' + SCHOOL, place: '교내', hours: '' }],
       safety: {}
     },
     members: [{ id: leadId, role: '학생', name: lead.name, sid: lead.sid, org: SCHOOL, consent: false, leader: true }],
@@ -317,9 +317,7 @@ function vMConsent() {
       ${row('프로젝트명', `<b>${esc(info.name)}</b>`)}
       ${row('활동 기간', info.startDate ? `${esc(fmtDate(info.startDate))} ~ ${esc(fmtDate(info.endDate))}` : '')}
       ${row('동기 및 목표', nl(info.motive))}
-      ${row('활동 내용', nl(info.activities))}
       ${row('차시별 계획', info.sessions.map((s, i) => `${i + 1}. ${esc(md(s.date))}${s.dateEnd ? '~' + esc(md(s.dateEnd)) : ''} ${esc(s.content)} ${s.hours ? `(${s.hours}시간)` : ''}`).join('<br>'))}
-      ${row('지도교사', esc(info.teacher))}
       ${row('참여 학생', info.students.map(s => `${esc(s.name)}${s.leader ? '(대표)' : ''} ${s.consent ? '✓' : '<span class="muted">대기</span>'}`).join(', '))}
     </table>
     <h3 style="font-size:16px">개인정보 수집·이용 동의서</h3>
@@ -607,8 +605,6 @@ function tPlan() {
       ${fld('활동 종료일', inp('plan.endDate', { type: 'date', ed }), { req: 1 })}
       <div class="f"><span class="l">활동 기간 및 시간</span><div style="padding-top:8px" id="planDays">${periodText(pl)}</div></div>
     </div>
-    ${fld('활동 내용(주요 활동)', area('plan.activities', { rows: 3, ed, ph: '1. …\n2. …\n3. …' }), { req: 1 })}
-    ${fld('지도교사 성명', inp('plan.teacher', { ph: '담당(지도) 선생님 성함', ed }), { req: 1, hint: '학교 교육계획에 따른 봉사활동은 지도교사의 임장·지도·관찰이 필요합니다.' })}
     <div>
       <div class="row" style="margin-bottom:6px"><span class="l" style="font-weight:600">세부 활동 계획(차시별) <em style="color:var(--bad);font-style:normal">*</em></span>
         <label class="row" style="gap:6px;font-weight:600">몇 차시로 할까요?
@@ -620,7 +616,6 @@ function tPlan() {
         <div class="box"><div class="sess">
           <div class="n">${i + 1}차시</div>
           <div><span class="mini">날짜</span>${inp(`plan.sessions.${i}.date`, { type: 'date', ed })}</div>
-          <div><span class="mini">끝 날짜(반복 활동일 때)</span>${inp(`plan.sessions.${i}.dateEnd`, { type: 'date', ed })}</div>
           <div><span class="mini">봉사활동 영역</span>${sel(`plan.sessions.${i}.area`, AREAS, { ed })}</div>
           <div><span class="mini">봉사활동 내용</span>${inp(`plan.sessions.${i}.content`, { ph: '예: 분리배출 캠페인(포스터 홍보, 퀴즈)', ed })}</div>
           <div class="wide">
@@ -632,7 +627,7 @@ function tPlan() {
           </div>
         </div></div>`).join('')}
       ${ed && pl.sessions.length < MAX_SESS ? '<div style="margin-top:10px"><button data-act="addSession">+ 차시 추가</button></div>' : ''}
-      <small class="muted">봉사주관기관은 ‘${esc(SCHOOL)}’, 봉사 장소는 ‘교내’가 기본으로 들어가 있어요. 다를 때만 고치세요. 하루 8시간을 넘길 수 없습니다.</small>
+      <small class="muted">봉사주관기관은 ‘(학교)${esc(SCHOOL)}’, 봉사 장소는 ‘교내’가 기본으로 들어가 있어요. 다를 때만 고치세요. 하루 8시간을 넘길 수 없습니다.</small>
     </div>
   </div>`;
 }
@@ -916,8 +911,6 @@ function checkPlan(p) {
   if (!t(pl.motive)) e.push(['plan', '활동 동기 및 목표를 적어 주세요.']);
   if (!pl.startDate || !pl.endDate) e.push(['plan', '활동 시작일과 종료일을 정해 주세요.']);
   else if (pl.endDate < pl.startDate) e.push(['plan', '활동 종료일이 시작일보다 빠릅니다.']);
-  if (!t(pl.activities)) e.push(['plan', '활동 내용(주요 활동)을 적어 주세요.']);
-  if (!t(pl.teacher)) e.push(['plan', '지도교사 성명을 적어 주세요.']);
   (pl.sessions || []).forEach((x, i) => {
     if (!x.date || !t(x.content) || !(+x.hours > 0)) e.push(['plan', `${i + 1}차시의 날짜·내용·시간을 채워 주세요.`]);
     if (+x.hours > 8) e.push(['plan', `${i + 1}차시가 8시간을 넘습니다.`]);
@@ -984,7 +977,8 @@ function printPlan(p) {
   const cell = m => m ? `<td class="c">${esc(m.sid)}</td><td class="c">${esc(m.name)}</td><td class="c">${m.leader ? '대표' : ''}</td>` : '<td></td><td></td><td></td>';
   const lead = st.find(m => m.leader) || st[0] || {};
   const sub = (p.review && p.review.plan && p.review.plan.submittedAt) ? new Date(p.review.plan.submittedAt) : new Date();
-  const rows = ss.map((x, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(md(x.date))}${x.dateEnd ? '~' + esc(md(x.dateEnd)) : ''}</td><td class="c">${esc(x.area)}</td><td>${esc(x.content)}</td><td class="c">${esc(x.org)}</td><td class="c">${esc(x.place)}</td><td class="c">${x.hours || ''}</td></tr>`);
+  const mdS = d => { const x = parseD(d); return x ? `${x.getMonth() + 1}/${x.getDate()} (${WD[x.getDay()]})` : ''; };
+  const rows = ss.map((x, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(mdS(x.date))}${x.dateEnd ? '~' + esc(mdS(x.dateEnd)) : ''}</td><td class="c">${x.hours || ''}</td><td class="c">${esc(x.area)}</td><td class="pre">${esc(x.content)}</td><td class="c">${esc(x.org)}</td><td class="c">${esc(x.place)}</td></tr>`);
   while (rows.length < 6) rows.push('<tr><td class="c">' + (rows.length + 1) + '</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
   const a = (p.discovery || {}).answers || {};
   return `
@@ -1000,18 +994,17 @@ function printPlan(p) {
       ${pairs.map(([a1, b1]) => `<tr>${cell(a1)}${cell(b1)}</tr>`).join('')}
       <tr><th>활동 기간<br>및 시간</th><td colspan="6">${planSpan(pl).start ? `${korDate(planSpan(pl).start)}부터 ${korDate(planSpan(pl).end)}까지 ( ${dayCount(planSpan(pl).start, planSpan(pl).end)} )일간, ` : ''}총 ( ${total} )시간</td></tr>
       <tr><th>활동 동기 및<br>활동 목표</th><td colspan="6" class="pre">${esc(pl.motive)}</td></tr>
-      <tr><th>활동 내용</th><td colspan="6" class="pre">${esc(pl.activities)}</td></tr>
-      <tr><th>봉사 인원</th><td colspan="6">${memberType(p)}</td></tr>
     </table>
     <table class="pt">
-      <colgroup><col style="width:7%"><col style="width:14%"><col style="width:14%"><col><col style="width:13%"><col style="width:13%"><col style="width:7%"></colgroup>
-      <tr><th>차시</th><th>활동일시<br>(월/일)</th><th>봉사활동<br>영역</th><th>봉사활동 내용</th><th>봉사<br>주관기관</th><th>봉사장소</th><th>시간</th></tr>
+      <colgroup><col style="width:6%"><col style="width:12%"><col style="width:6%"><col style="width:14%"><col><col style="width:17%"><col style="width:10%"></colgroup>
+      <tr class="nw"><th>차시</th><th>활동일시<br>(월/일)</th><th>시간</th><th>봉사활동영역</th><th>봉사활동 내용</th><th>봉사주관기관</th><th>봉사장소</th></tr>
       ${rows.join('')}
+      <tr><th colspan="2">합계활동시간</th><td colspan="5" class="c">${total} 시간</td></tr>
     </table>
-    <div class="pledge">
-      교칙과 안전 수칙을 철저히 지키며 담당 교사의 지도와 협력 속에 교내외 공익에 기여하는 봉사활동을 성실하게 수행할 것을 약속하며, 학교 교육계획에 의한 ‘프로젝트형 봉사활동’에 참여하기를 희망합니다.
+    <div class="submit">
+      <p>위와 같이 학생주도 프로젝트형 봉사활동 계획서를 제출합니다.</p>
       <div class="dt">${korDate(sub)}</div>
-      <div class="who">담당 교사: ${esc(pl.teacher)}　　　　(인)<br>학생 대표: ${esc(lead.name || '')}　　　　(인)</div>
+      <div class="who">대표학생 성명 : ${esc(lead.name || '')}　　( 서명 )</div>
       <div class="to">${esc(SCHOOL)}장 귀하</div>
     </div>
   </div>
@@ -1108,7 +1101,7 @@ async function doPrint(kind) {
 async function setSessionCount(n) {
   const pl = P().plan, ss = pl.sessions;
   if (n > ss.length) {
-    while (ss.length < n) ss.push({ id: uid(), date: '', dateEnd: '', area: '', content: '', org: SCHOOL, place: '교내', hours: '' });
+    while (ss.length < n) ss.push({ id: uid(), date: '', dateEnd: '', area: '', content: '', org: '(학교)' + SCHOOL, place: '교내', hours: '' });
   } else if (n < ss.length) {
     const cut = ss.slice(n);
     const filled = cut.filter(x => x.date || x.area || String(x.content || '').trim() || x.hours);
@@ -1187,7 +1180,7 @@ async function onClick(e) {
       sessionStorage.removeItem('pv-pin'); S.project = null; S.pin = ''; S.dirty = false; S.view = 'home'; render(); break;
     case 'tab': S.tab = el.dataset.tab; render(); break;
     case 'tabFromModal': closeModal(); S.tab = el.dataset.tab; render(); break;
-    case 'addSession': p.plan.sessions.push({ id: uid(), date: '', dateEnd: '', area: '', content: '', org: SCHOOL, place: '교내', hours: '' }); markDirty(); rerenderTab(); break;
+    case 'addSession': p.plan.sessions.push({ id: uid(), date: '', dateEnd: '', area: '', content: '', org: '(학교)' + SCHOOL, place: '교내', hours: '' }); markDirty(); rerenderTab(); break;
     case 'delSession': p.plan.sessions.splice(+el.dataset.i, 1); markDirty(); rerenderTab(); break;
     case 'addMember': p.members.push({ id: uid(), role: el.dataset.role, name: el.dataset.role === '지도교사' ? (p.plan.teacher || '') : '', sid: '', org: SCHOOL, consent: false, leader: false }); markDirty(); rerenderTab(); break;
     case 'delMember': {

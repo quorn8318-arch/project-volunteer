@@ -178,7 +178,7 @@ function coreSummary(p) {
     leadSid: lead.sid || '', leadName: lead.name || '',
     students: students.map(function (m) { return (m.sid ? m.sid + ' ' : '') + (m.name || ''); }).join(', '),
     studentCount: students.length,
-    teacher: plan.teacher || '',
+    teacher: plan.teacher || ((p.members || []).filter(function (m) { return m.role === '지도교사' && m.name; }).map(function (m) { return m.name; }).join(', ')),
     planHours: coreRound(planHours), recHours: coreRound(recHours), recCount: recs.length,
     updatedAt: p.updatedAt || '', createdAt: p.createdAt || ''
   };
