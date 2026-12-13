@@ -121,6 +121,14 @@ const Demo = {
       case 'save': r = auth(); return { ok: true, project: write(r, coreSave(r.data, q.project, !!q.force)) };
       case 'submit': r = auth(); return { ok: true, project: write(r, coreSubmit(clone(r.data), q.stage)) };
       case 'unsubmit': r = auth(); return { ok: true, project: write(r, coreUnsubmit(clone(r.data))) };
+      case 'findCode': {
+        const n_ = x => String(x || '').replace(/\s/g, '');
+        if (!n_(q.sid) || !n_(q.name) || !q.pin) throw new Error('대표 학생의 학번, 이름, PIN을 모두 적어 주세요.');
+        const found = Object.entries(db.projects).filter(([, x]) => { const L = (x.data.members || []).find(m => m.leader) || {}; return n_(L.sid) === n_(q.sid) && n_(L.name) === n_(q.name) && x.pin === String(q.pin); })
+          .map(([code, x]) => ({ code, name: x.data.plan.name || '', status: STATUS_LABEL[x.data.status] }));
+        if (!found.length) throw new Error('맞는 프로젝트가 없습니다. 대표 학생의 학번·이름과 PIN을 다시 확인해 주세요. 그래도 안 되면 담당 선생님께 문의하세요.');
+        return { ok: true, found };
+      }
       case 'consentInfo': r = must(); return { ok: true, code: key, info: coreConsentInfo(r.data, q.sid, q.name) };
       case 'consent': r = must(); d = write(r, coreConsent(clone(r.data), q.sid, q.name)); return { ok: true, code: key, info: coreConsentInfo(d, q.sid, q.name) };
       case 'uploadPhoto': {
@@ -195,7 +203,7 @@ function blankProject(type, lead) {
 const app = $('#app');
 function render() {
   const v = S.view;
-  app.innerHTML = v === 'home' ? vHome() : v === 'new' ? vNew() : v === 'created' ? vCreated() : v === 'open' ? vOpen() : v === 'mconsent' ? vMConsent()
+  app.innerHTML = v === 'home' ? vHome() : v === 'new' ? vNew() : v === 'created' ? vCreated() : v === 'open' ? vOpen() : v === 'mconsent' ? vMConsent() : v === 'find' ? vFind()
     : v === 'tlogin' ? vTLogin() : v === 'tlist' ? vTList() : v === 'project' ? vProject() : '';
   afterRender();
 }
@@ -215,7 +223,7 @@ function rerenderTab() {
 function vHome() {
   return `
   <section class="hero">
-    <h1>프로젝트형 봉사활동 제출함</h1>
+    <h1>2027학년도 3학년 프로젝트형 봉사활동</h1>
     <p>${esc(SCHOOL)} · 학교 속, 자기주도적 프로젝트형 봉사활동</p>
   </section>
   <div class="cards3">
@@ -350,7 +358,26 @@ function vOpen() {
     <h2>코드로 열기</h2>
     <label class="f"><span class="l">프로젝트 코드(6자리)</span><input id="ocode" maxlength="6" style="text-transform:uppercase;letter-spacing:.15em" value="${esc(localStorage.getItem('pv-code') || '')}" autofocus></label>
     <label class="f"><span class="l">PIN</span><input id="opin" type="password" inputmode="numeric" maxlength="6"></label>
-    <div class="row"><span class="sp"></span><button class="pri" data-act="open">열기</button></div>
+    <div class="row"><button class="link sm" data-act="go" data-v="find" style="padding:0">코드를 잊었나요?</button><span class="sp"></span><button class="pri" data-act="open">열기</button></div>
+  </div>`;
+}
+
+/* 코드 찾기: 대표 학번·이름 + PIN */
+function vFind() {
+  const f = S.found;
+  return `
+  <div class="bar"><button class="link" data-act="go" data-v="open">← 코드로 열기</button></div>
+  <div class="card stack" style="max-width:460px">
+    <h2>프로젝트 코드 찾기</h2>
+    <p class="muted" style="margin:0"><b>대표 학생</b>의 학번·이름과 프로젝트를 만들 때 정한 <b>PIN</b>을 넣으세요.</p>
+    <div class="grid g2">
+      <label class="f"><span class="l">대표 학번</span><input id="fsid" inputmode="numeric"></label>
+      <label class="f"><span class="l">대표 이름</span><input id="fname"></label>
+    </div>
+    <label class="f"><span class="l">PIN</span><input id="fpin" type="password" inputmode="numeric" maxlength="6"></label>
+    <div class="row"><span class="sp"></span><button class="pri" data-act="findCode">코드 찾기</button></div>
+    ${f ? `<div class="note ok">${f.map(x => `<div class="row" style="margin:4px 0"><div><b style="font-size:20px;letter-spacing:.15em">${esc(x.code)}</b><br><span class="muted" style="font-size:13.5px">${esc(x.name || '(프로젝트명 없음)')} · ${esc(x.status)}</span></div><span class="sp"></span><button class="sm" data-act="useCode" data-code="${esc(x.code)}">이 코드로 열기</button></div>`).join('')}</div>` : ''}
+    <p class="muted" style="font-size:13.5px;margin:0">PIN까지 잊었으면 담당 선생님께 PIN 재설정을 부탁하세요.</p>
   </div>`;
 }
 
@@ -1098,10 +1125,18 @@ async function onClick(e) {
   if (!el || el.tagName === 'INPUT') return;
   const a = el.dataset.act, p = P();
   switch (a) {
-    case 'go': S.view = el.dataset.v; render(); break;
+    case 'go': S.view = el.dataset.v; if (S.view !== 'find') S.found = null; render(); break;
     case 'closeModal': closeModal(); break;
     case 'showConsent': modal(`<h3>개인정보 수집·이용 동의서</h3>${consentText()}<div class="acts"><button class="pri" data-act="closeModal">닫기</button></div>`); break;
     case 'mcHome': S.mc = null; S.view = 'home'; render(); break;
+    case 'findCode': return busy(el, async () => {
+      const sid = $('#fsid').value.trim(), name = $('#fname').value.trim(), pin = $('#fpin').value.trim();
+      S.found = null;
+      const r = await api('findCode', { sid, name, pin });
+      S.found = r.found; render();
+      $('#fsid').value = sid; $('#fname').value = name;
+    });
+    case 'useCode': localStorage.setItem('pv-code', el.dataset.code); S.found = null; S.view = 'open'; render(); break;
     case 'mcheck': return busy(el, async () => {
       const code = $('#mcode').value.trim().toUpperCase(), sid = $('#msid').value.trim(), name = $('#mname').value.trim();
       if (!code || !sid || !name) throw new Error('코드, 학번, 이름을 모두 적어 주세요.');
