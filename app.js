@@ -964,6 +964,7 @@ function issueList(list) {
 
 /* =================== 인쇄 =================== */
 function signBox() { return `<table class="sign"><tr><th rowspan="2" style="width:7mm">결<br>재</th><th>담임</th><th>부장</th><th>교감</th><th>교장</th></tr><tr><td></td><td></td><td></td><td></td></tr></table>`; }
+const isLead = (p, id) => !!((p.members || []).find(m => m.id === id) || {}).leader;
 function memberType(p) {
   const st = students(p).length;
   const box = t => p.type === t ? '■' : '□';
@@ -1051,7 +1052,7 @@ function printReport(p) {
     <table class="pt">
       <colgroup><col style="width:16%"><col style="width:20%"><col style="width:14%"><col style="width:14%"><col></colgroup>
       <tr><th>학번</th><th>성명</th><th>참여 횟수</th><th>봉사 시간</th><th>나이스 활동내용</th></tr>
-      ${coreStudentHours(p).map((h, i) => `<tr><td class="c">${esc(h.sid)}</td><td class="c">${esc(h.name)}</td><td class="c">${h.count}회</td><td class="c">${h.hours}시간</td>${i === 0 ? `<td rowspan="${students(p).length}">${esc(rp.neis)}</td>` : ''}</tr>`).join('')}
+      ${coreStudentHours(p).map((h, i) => `<tr><td class="c">${esc(h.sid)}</td><td class="c">${esc(h.name)}${isLead(p, h.id) ? ' (대표)' : ''}</td><td class="c">${h.count}회</td><td class="c">${h.hours}시간</td>${i === 0 ? `<td rowspan="${students(p).length}">${esc(rp.neis)}</td>` : ''}</tr>`).join('')}
     </table>
   </div>
   <div class="pg">
