@@ -179,3 +179,4 @@ table.t tr.click:hover td{background:#f6f8fd}
 .consent td{font-size:14.5px}
 @media (max-width:560px){.consent tr,.consent th,.consent td{display:block;width:auto}.consent th{border-bottom:none;padding-bottom:2px}}
 .nw{white-space:nowrap}
+.ptopic{font-size:12pt;font-weight:700;margin-bottom:2mm}

@@ -189,7 +189,7 @@ function blankProject(type, lead) {
     v: 1, type,
     discovery: { date: '', time: '', place: '', answers: {} },
     plan: {
-      name: '', motive: '', place: '', target: '', activities: '', teacher: '',
+      topic: '', name: '', motive: '', place: '', target: '', activities: '', teacher: '',
       sessions: [{ id: uid(), date: '', dateEnd: '', area: '', content: '', org: '(학교)', place: '', hours: '' }],
       safety: {}
     },
@@ -307,6 +307,7 @@ function vMConsent() {
   <div class="card stack" style="max-width:760px">
     <h2>${esc(me.name)} 님, 이 계획서에 함께하나요?</h2>
     <table class="t consent">
+      ${row('주제', esc(info.topic))}
       ${row('프로젝트명', `<b>${esc(info.name)}</b>`)}
       ${row('봉사 장소 / 대상', esc([info.place, info.target].filter(Boolean).join(' / ')))}
       ${row('동기 및 목표', nl(info.motive))}
@@ -590,6 +591,7 @@ function tPlan() {
   <h3>1단계 활동 계획서</h3>
   <p class="muted" style="margin-top:0">무엇을 왜 할지, 누구를 대상으로 어디서 언제 어떻게 할지가 드러나게 써요.</p>
   <div class="stack">
+    ${fld('주제', inp('plan.topic', { ph: '예: 공정무역, 환경, 경제', ed }), { req: 1, hint: '계획서 맨 위 ‘주제 :’ 칸에 들어가요. 활동의 큰 주제를 짧게 적어요.' })}
     <div class="f"><span class="l">봉사활동 유형 <em>*</em></span>
       <div class="row">${TYPES.map(([t]) => `<label class="chk" style="padding:2px 10px 2px 0"><input type="radio" name="ptype" data-b="type" value="${t}" ${p.type === t ? 'checked' : ''} ${ed ? '' : 'disabled'}><span>${t}형</span></label>`).join('')}</div></div>
     ${fld('프로젝트명(봉사활동명)', inp('plan.name', { ph: '예: 우리 동네 배리어프리 지도 만들기', ed }), { req: 1 })}
@@ -902,6 +904,7 @@ function ask(title, body, ok = '확인', cls = 'pri', guard) {
 function checkPlan(p) {
   const e = [], w = [], pl = p.plan || {}, a = (p.discovery || {}).answers || {};
   const t = s => String(s || '').trim();
+  if (!t(pl.topic)) e.push(['plan', '주제를 적어 주세요.']);
   if (!t(pl.name)) e.push(['plan', '프로젝트명을 적어 주세요.']);
   if (!t(pl.motive)) e.push(['plan', '활동 동기 및 목표를 적어 주세요.']);
   if (!t(pl.place)) e.push(['plan', '봉사 장소를 적어 주세요.']);
@@ -977,6 +980,7 @@ function printPlan(p) {
   const a = (p.discovery || {}).answers || {};
   return `
   <div class="pg">
+    <div class="ptopic">주제 : ${esc(pl.topic || '')}</div>
     ${signBox()}
     <h1>학생주도 프로젝트 봉사활동 계획서</h1>
     <div class="sub">(${esc(p.type)}형)</div>

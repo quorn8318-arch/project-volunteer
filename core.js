@@ -130,7 +130,7 @@ function coreConsentInfo(d, sid, name) {
   var pl = d.plan || {};
   return {
     status: d.status, me: { name: me.name, sid: me.sid, consent: !!me.consent, consentAt: me.consentAt || '' },
-    type: d.type, name: pl.name || '', motive: pl.motive || '', startDate: pl.startDate || '', endDate: pl.endDate || '',
+    type: d.type, topic: pl.topic || '', name: pl.name || '', motive: pl.motive || '', startDate: pl.startDate || '', endDate: pl.endDate || '',
     place: pl.place || '', target: pl.target || '', activities: pl.activities || '', teacher: pl.teacher || '',
     sessions: (pl.sessions || []).map(function (s) { return { date: s.date, dateEnd: s.dateEnd, content: s.content, place: s.place, hours: s.hours }; }),
     students: coreStudents(d).map(function (m) { return { name: m.name, leader: !!m.leader, consent: !!m.consent }; })
