@@ -1083,11 +1083,12 @@ function printReport(p) {
   </div>`).join('')}`;
 }
 /* 보고서: 여백 8mm, 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 */
-const REP_MARGIN = 8;   // mm
-function fitPages(pr) {
-  const MM = 96 / 25.4, availH = (297 - REP_MARGIN * 2 - 3) * MM;
+const REP_MARGIN = 8;    // 보고서 쪽 여백(mm)
+const PLAN_MARGIN = 10;  // 계획서 쪽 여백(mm)
+function fitPages(pr, margin) {
+  const MM = 96 / 25.4, availH = (297 - margin * 2 - 3) * MM;
   const keep = pr.getAttribute('style') || '';
-  pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - REP_MARGIN * 2}mm;font-size:10.5pt;background:#fff`;
+  pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - margin * 2}mm;font-size:10.5pt;background:#fff`;
   pr.querySelectorAll('.pg').forEach(pg => {
     pg.style.zoom = '';
     let z = 1;
@@ -1105,12 +1106,13 @@ async function doPrint(kind) {
   await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { } }));
   await Promise.all(imgs.map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; })));
   pr.classList.toggle('rep', kind !== 'plan');
-  if (kind !== 'plan') fitPages(pr);
+  const margin = kind === 'plan' ? PLAN_MARGIN : REP_MARGIN;
+  fitPages(pr, margin);
   toast(kind === 'plan' ? '계획서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.' : '보고서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.');
   const old = document.title;
   document.title = `${kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서'}_${p.plan.name || S.code}`;
   const ps = document.createElement('style');
-  if (kind !== 'plan') { ps.textContent = `@media print{@page{size:A4;margin:${REP_MARGIN}mm}}`; document.head.appendChild(ps); }
+  ps.textContent = `@media print{@page{size:A4;margin:${margin}mm}}`; document.head.appendChild(ps);
   window.print();
   ps.remove();
   document.title = old;
