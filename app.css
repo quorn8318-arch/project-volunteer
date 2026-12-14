@@ -199,7 +199,7 @@ table.t tr.click:hover td{background:#f6f8fd}
 table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} @media (max-width:560px){table.sesslist th:nth-child(3),table.sesslist td:nth-child(3){display:none}}
 /* 운영 보고서 양식(인쇄) */
 .rform th{background:#E7F4F6;width:15.8%}
-.rform td.rtitle{background:#6FBA2C;text-align:center;font-size:13pt;font-weight:400;border-left:0;border-right:0}
+.rform td.rtitle{background:#6FBA2C;text-align:center;font-size:16pt !important;font-weight:700;padding:2mm 0;border-left:0;border-right:0}
 .rform td.rsub{white-space:nowrap;width:14%}
 .rform td.rph{height:40mm;vertical-align:middle}
 .rform tr.rcont td{height:52mm;vertical-align:top}

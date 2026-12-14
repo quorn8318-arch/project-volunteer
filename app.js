@@ -1068,7 +1068,7 @@ function printReport(p) {
       <tr><th>인적사항</th><td colspan="6">${esc(g.members)}</td></tr>
       <tr><th>활동 기간</th><td colspan="6">${esc(g.period)}</td></tr>
       <tr><th>활동 장소</th><td colspan="6">${esc(g.place)}</td></tr>
-      <tr class="rcont"><th>활동 내용</th><td colspan="6" class="pre">${esc(g.lines.join('\n'))}</td></tr>
+      <tr class="rcont"><th>활동 내용</th><td colspan="6" class="pre">${esc(g.lines.join('\n\n'))}</td></tr>
       ${photoTrs}
       <tr class="revs"><th>한줄평가<br>(잘된 점/<br>아쉬운 점)</th><td colspan="6">${g.evals.map(esc).join('<br>')}</td></tr>
     </table>
@@ -1130,7 +1130,7 @@ function reportFormBase(p) {
         members: ppl.map(who).join(', '),
         period: r.date ? `${korDate(r.date)}～ ${korDate(end)} ( ${dayCount(r.date, end)} )일간,  총 ( ${r.hours || ''} )시간` : `총 ( ${r.hours || ''} )시간`,
         place: r.place || '',
-        lines: String(r.content || '').split('\n').map(l => l.trimEnd()).filter((l, k, a) => l.trim() || (k && k < a.length - 1)),
+        lines: String(r.content || '').split('\n').map(l => l.trim()).filter(Boolean),   // 문단마다 한 줄, 문단 사이에는 빈 줄을 넣어 보여 준다
         photos: (r.photos || []).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
         evals: ppl.map((m, k) => `${k + 1}. ${m.name} — ${String((r.evals || {})[m.id] || '').trim()}`),
       };

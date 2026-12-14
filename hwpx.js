@@ -223,7 +223,7 @@
     const images = [];
     // 양식의 서식 번호(운영보고서-차시-양식.hwpx header.xml 기준)
     const BFt = 7, BFlab = 8, BFv = 5;
-    const Ctitle = 17, Clab = 7, Clab9 = 19, Cv = 11, Cc = 18;
+    const Ctitle = R.titleChar || 17, Clab = 7, Clab9 = 19, Cv = 11, Cc = 18;
     const label = 7565, sub = [6719, 6718, 6719, 6718, 6719, 6718];
     const W = [label, ...sub];
     const P = (text, pp, cp) => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`}</hp:run></hp:p>`;
@@ -242,7 +242,7 @@
       row(2739, lab('인적사항', 2739), val(P(g.members, 26, Cv), 2739));
       row(2697, lab('활동 기간', 2697), val(P(g.period, 22, Cv), 2697));
       row(2697, lab('활동 장소', 2697), val(P(g.place, 22, Cv), 2697));
-      row(12000, lab('활동 내용', 12000), val((g.lines.length ? g.lines : ['']).map(l => P(l, 27, Cc)).join(''), 12000, 'TOP'));
+      row(12000, lab('활동 내용', 12000), val((g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? [P('', 27, Cc), P(l, 27, Cc)] : [P(l, 27, Cc)]).join(''), 12000, 'TOP'));
       const ph = g.photos || [];
       let k = 0;
       window.photoRows(ph.length).forEach(n => {
