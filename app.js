@@ -523,7 +523,7 @@ function vStatus() {
     acts = `<button data-act="reloadProject">동의 현황 새로고침</button><button data-act="unsubmit">제출 취소(받은 동의 초기화)</button>`;
   }
   if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ③ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
-  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④ 보고서 작성·제출에서 활동평가를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
+  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요.<br>활동을 마치면 ④ 보고서 작성·제출에서 활동평가를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
   if (s === 'report_returned') { msg = `<div class="note warn"><b>보고서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.report)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">고쳐서 다시 제출하기</button>`; }
   if (s === 'report_submitted') { msg = `<div class="note">선생님이 결과 보고서를 검토하고 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
   if (s === 'done') { msg = `<div class="note ok"><b>봉사활동 실적이 인정되었습니다.</b> 수고했어요!${cmt(rv.report)}</div>`; }
