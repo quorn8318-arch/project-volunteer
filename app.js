@@ -412,14 +412,10 @@ function statusChip(s) {
   const cls = { plan_submitted: 'blue', report_submitted: 'blue', plan_returned: 'orange', plan_consent: 'orange', report_returned: 'orange', plan_approved: 'green', done: 'green' }[s] || '';
   return `<span class="chip ${cls}">${esc(STATUS_LABEL[s] || s)}</span>`;
 }
-function vTList() {
-  const f = FILTERS.find(x => x[0] === S.filter) || FILTERS[0];
-  const q = S.search.trim();
-  const rows = S.list.filter(x => f[2](x.status))
-    .filter(x => !q || [x.name, x.students, x.teacher, x.code].join(' ').includes(q))
-    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+/* 선생님 목록 위쪽: 제목줄 + 요약 칸(누르면 그 항목으로 목록을 거른다) */
+function tHead() {
   const L = S.list;
-  const stat = (label, n, cls = '') => `<div class="stat ${cls}"><div class="n">${n}</div><div class="muted">${label}</div></div>`;
+  const stat = (f, label, n, cls = '') => `<button class="stat ${cls} ${S.filter === f ? 'on' : ''}" data-act="tfilter" data-f="${f}"><div class="n">${n}</div><div class="muted">${label}</div></button>`;
   return `
   <div class="bar">
     <div class="title">선생님 관리 화면</div><span class="sp"></span>
@@ -427,12 +423,46 @@ function vTList() {
     <button class="link" data-act="tlogout">로그아웃</button>
   </div>
   <div class="stats">
-    ${stat('전체 프로젝트', L.length)}
-    ${stat('검토할 것', L.filter(x => x.status === 'plan_submitted' || x.status === 'report_submitted').length, 'blue')}
-    ${stat('활동 중', L.filter(x => x.status === 'plan_approved' || x.status === 'report_returned').length)}
-    ${stat('실적 인정 완료', L.filter(x => x.status === 'done').length, 'green')}
-    ${stat('참여 학생', L.reduce((s, x) => s + (x.studentCount || 0), 0) + '명')}
-  </div>
+    ${stat('all', '전체 프로젝트', L.length)}
+    ${stat('todo', '검토할 것', L.filter(x => x.status === 'plan_submitted' || x.status === 'report_submitted').length, 'blue')}
+    ${stat('running', '활동 중', L.filter(x => x.status === 'plan_approved' || x.status === 'report_returned').length)}
+    ${stat('done', '실적 인정 완료', L.filter(x => x.status === 'done').length, 'green')}
+    ${stat('students', '참여 학생', L.reduce((s, x) => s + (x.studentCount || 0), 0) + '명')}
+  </div>`;
+}
+/* 참여 학생 명단: 학생 한 명이 한 줄, 누르면 그 프로젝트를 연다 */
+function vTList2() {
+  const q = S.search.trim();
+  const rows = S.list.flatMap(x => String(x.students || '').split(', ').filter(Boolean).map(t => {
+    const m = t.match(/^(\S+)\s+(.*)$/) || [t, '', t];
+    return { sid: /\d/.test(m[1]) ? m[1] : '', name: /\d/.test(m[1]) ? m[2] : t, x };
+  })).filter(r => !q || [r.sid, r.name, r.x.name, r.x.code].join(' ').includes(q))
+    .sort((a, b) => String(a.sid).localeCompare(String(b.sid)) || a.name.localeCompare(b.name));
+  return `${tHead()}
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <b>참여 학생 명단</b><span class="muted">${rows.length}명 · 학번 순</span>
+      <button class="sm" data-act="tfilter" data-f="all">프로젝트 목록으로</button>
+      <span class="sp"></span>
+      <input id="tsearch" placeholder="이름·학번·프로젝트명 찾기" style="max-width:240px" value="${esc(S.search)}">
+    </div>
+    ${rows.length ? `<div style="overflow-x:auto"><table class="t">
+      <tr><th>학번</th><th>이름</th><th>프로젝트명</th><th>상태</th><th class="num">계획/기록 시간</th><th>코드</th></tr>
+      ${rows.map(r => `<tr class="click" data-act="topen" data-code="${esc(r.x.code)}">
+        <td>${esc(r.sid)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.x.name || '(이름 없음)')}</td><td>${statusChip(r.x.status)}</td>
+        <td class="num">${r.x.planHours} / ${r.x.recHours}시간</td><td><span class="chip">${esc(r.x.code)}</span></td></tr>`).join('')}
+    </table></div>` : `<div class="empty">${S.list.length ? '해당하는 학생이 없습니다.' : '아직 만들어진 프로젝트가 없습니다.'}</div>`}
+  </div>`;
+}
+function vTList() {
+  if (S.filter === 'students') return vTList2();
+  const f = FILTERS.find(x => x[0] === S.filter) || FILTERS[0];
+  const q = S.search.trim();
+  const rows = S.list.filter(x => f[2](x.status))
+    .filter(x => !q || [x.name, x.students, x.teacher, x.code].join(' ').includes(q))
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const L = S.list;
+  return `${tHead()}
   <div class="card">
     <div class="row" style="margin-bottom:12px">
       ${FILTERS.map(([k, label, fn]) => `<button class="sm ${S.filter === k ? 'pri' : ''}" data-act="tfilter" data-f="${k}">${label} ${S.list.filter(x => fn(x.status)).length}</button>`).join('')}

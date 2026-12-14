@@ -229,3 +229,6 @@ table.pt.rform tr.in>:first-child{border-left:.2mm solid #6FBA2C}
 .outbtns .ol{font-size:13px;font-weight:700;color:var(--muted,#666)}
 .outbtns button.sm{padding:4px 8px;font-size:13px}
 .outwrap{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:flex-end}
+button.stat{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+button.stat:hover{border-color:var(--pri)}
+button.stat.on{border-color:var(--pri);box-shadow:0 0 0 2px rgba(37,99,235,.18)}
