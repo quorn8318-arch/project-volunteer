@@ -505,6 +505,44 @@ function consentList(p) {
 }
 const solo = p => students(p).length <= 1;
 
+/* 선생님: 단계 칸을 누르면 그 단계의 내역을 보여 준다 */
+function stepDetail(p, i) {
+  const rv = p.review || {}, pl = p.plan || {}, t = x => String(x || '').trim();
+  const none = '<p class="muted">아직 해당 사항이 없습니다.</p>';
+  const H = re => (p.history || []).filter(h => re.test(h.what));
+  const hl = list => list.length ? `<ul class="hlist">${list.map(h => `<li><span class="muted">${esc(hm(h.at))} · ${esc(h.who)}</span> ${esc(h.what)}</li>`).join('')}</ul>` : '';
+  const kv = rows => `<table class="t kv">${rows.filter(Boolean).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
+  const go = (tab, label) => `<button class="sm" data-act="tstepgo" data-tab="${tab}">${label}</button>`;
+  const cmt = r => r && t(r.comment) ? nl(r.comment) : '<span class="muted">없음</span>';
+  const titles = ['계획서 작성', '팀원 동의', '계획 승인', '활동 기록', '보고서 제출', '실적 인정'];
+  let body = '', btn = '';
+  if (i === 0) {
+    const ses = pl.sessions || [], hrs = ses.reduce((a, x) => a + (+x.hours || 0), 0);
+    body = t(pl.name) || ses.length ? kv([['주제', esc(pl.topic || '')], ['프로젝트명', esc(pl.name || '')], ['유형', esc(p.type || '') + '형'],
+      ['활동 기간', pl.startDate ? `${md(pl.startDate)} ~ ${md(pl.endDate)}` : ''], ['계획 차시', `${ses.length}차시 · 총 ${hrs}시간`],
+      ['참여 학생', esc(students(p).map(m => m.name + (m.leader ? '(대표)' : '')).join(', '))]]) + hl(H(/계획서 (완성|제출 취소)/)) : none;
+    btn = go('plan', '① 계획서 보기');
+  } else if (i === 1) {
+    const st = students(p);
+    body = st.some(m => m.consent) ? kv(st.map(m => [esc(m.name || '(이름)') + (m.leader ? '(대표)' : ''), m.consent ? `✓ 동의 <span class="muted">${esc(hm(m.consentAt))}</span>` : '<span class="muted">대기</span>'])) + hl(H(/동의/)) : none;
+  } else if (i === 2) {
+    const r = rv.plan || {};
+    body = r.decision ? kv([['결과', r.decision === 'approve' ? '<b style="color:var(--ok)">승인</b>' : '<b style="color:var(--bad)">보완 요청</b>'], ['처리 시각', esc(hm(r.at))], ['선생님 의견', cmt(r)]]) + hl(H(/^계획서 (승인|보완)/)) : none;
+  } else if (i === 3) {
+    const recs = (p.records || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    body = recs.length ? `<table class="t"><tr><th>날짜</th><th class="num">시간</th><th>활동 내용</th><th class="num">사진</th></tr>${recs.map(r => `<tr><td class="nw">${esc(md(r.date))}</td><td class="num">${+r.hours || 0}</td><td>${esc(t(r.content).split('\n')[0])}</td><td class="num">${(r.photos || []).length}</td></tr>`).join('')}</table>
+      <p class="muted">총 ${recs.length}회 · ${recs.reduce((a, x) => a + (+x.hours || 0), 0)}시간</p>` : none;
+    btn = go('records', '③ 활동 기록 보기');
+  } else if (i === 4) {
+    const r = rv.report || {}, h = H(/보고서 (제출|보완)|결과 보고서 제출/);
+    body = r.submittedAt || h.length ? kv([['제출 시각', esc(hm(r.submittedAt)) || '<span class="muted">(제출 취소됨)</span>'], ['활동평가', t((p.report || {}).summary) ? nl(p.report.summary) : '<span class="muted">없음</span>']]) + hl(h) : none;
+    btn = go('report', '④ 보고서 보기');
+  } else if (i === 5) {
+    const r = rv.report || {};
+    body = p.status === 'done' ? kv([['인정 시각', esc(hm(r.at))], ['학생별 시간', esc(coreStudentHours(p).map(x => `${x.name} ${x.hours}시간`).join(', '))], ['선생님 의견', cmt(r)]]) + hl(H(/실적 인정/)) : none;
+  }
+  modal(`<h3>${titles[i]}</h3>${body}<div class="acts">${btn}<button class="pri" data-act="closeModal">닫기</button></div>`);
+}
 function vStatus() {
   const p = P(), s = p.status, rv = p.review || {};
   const idx = stepIndex(s);
@@ -530,7 +568,9 @@ function vStatus() {
   if (S.teacherView) acts = '';
   return `
   <div class="card status" id="statusBox">
-    <div class="steps">${steps.map((t, i) => `<div class="s ${i < idx ? 'done' : i === idx ? 'now' : ''}">${i < idx ? '✓ ' : ''}${t}</div>`).join('')}</div>
+    <div class="steps">${steps.map((t, i) => S.teacherView
+      ? `<button class="s ${i < idx ? 'done' : i === idx ? 'now' : ''}" data-act="tstep" data-i="${i}" title="눌러서 내역 보기">${i < idx ? '✓ ' : ''}${t}</button>`
+      : `<div class="s ${i < idx ? 'done' : i === idx ? 'now' : ''}">${i < idx ? '✓ ' : ''}${t}</div>`).join('')}</div>
     ${S.teacherView ? vTeacherPanel() : msg}
     <div class="row">${acts}<span class="sp"></span>
       ${IS_TEACHER ? `<div class="outwrap"><div class="outbtns">
@@ -1490,6 +1530,8 @@ async function onClick(e) {
     });
     case 'tlogout': sessionStorage.removeItem('pv-tpw'); S.tpw = ''; S.list = []; S.view = 'tlogin'; render(); break;
     case 'trefresh': return busy(el, async () => { S.list = (await tapi('tList')).list; render(); toast('새로 불러왔어요.'); });
+    case 'tstep': stepDetail(p, +el.dataset.i); break;
+    case 'tstepgo': closeModal(); S.tab = el.dataset.tab; render(); break;
     case 'tfilter': S.filter = el.dataset.f; render(); break;
     case 'topen': return busy(null, async () => {
       const r = await tapi('tLoad', { code: el.dataset.code });

@@ -233,3 +233,8 @@ button.stat{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 button.stat:hover{border-color:var(--pri)}
 button.stat.on{border-color:var(--pri);box-shadow:0 0 0 2px rgba(37,99,235,.18)}
 .submitbox{border-color:var(--pri);background:#f3f7ff}
+button.s{border:0;font:inherit;cursor:pointer}
+.steps button.s{font-size:13.5px}
+.steps button.s:hover{outline:2px solid var(--pri);outline-offset:1px}
+table.kv th{width:110px;text-align:left;white-space:nowrap;background:#f3f5f9}
+.hlist{margin:8px 0 0;padding-left:18px;font-size:13px}
