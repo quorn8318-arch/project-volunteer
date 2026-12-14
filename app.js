@@ -1038,22 +1038,21 @@ function printRecords(p) {
   </div>`;
   }).join('');
 }
-/* 보고서: 여백 8mm, 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 */
-const REP_MARGIN = 8;    // 보고서 쪽 여백(mm)
-const PLAN_MARGIN = 10;  // 계획서 쪽 여백(mm)
+/* 쪽 여백(mm) [위, 오른쪽, 아래, 왼쪽]. 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 한다.
+   보고서(차시별 활동기록·최종 보고서)는 한글 양식과 같게: 위 20mm + 머리말 15mm, 좌우 20mm, 아래 15mm + 꼬리말 15mm */
+const REP_MARGIN = [35, 20, 30, 20];
+const PLAN_MARGIN = [10, 10, 10, 10];
+const mg = m => Array.isArray(m) ? m : [m, m, m, m];
+const marginCss = m => mg(m).map(v => v + 'mm').join(' ');
 function fitPages(pr, margin) {
-  const MM = 96 / 25.4, availH = (297 - margin * 2 - 3) * MM;
+  const [t, r, b, l] = mg(margin);
+  const MM = 96 / 25.4, availH = (297 - t - b - 3) * MM;
   const keep = pr.getAttribute('style') || '';
-  pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - margin * 2}mm;font-size:10.5pt;background:#fff`;
+  pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - l - r}mm;font-size:10.5pt;background:#fff`;
   pr.querySelectorAll('.pg').forEach(pg => {
     pg.style.zoom = ''; pg.style.paddingTop = '';
     let z = 1;
     for (let k = 0; k < 40 && pg.getBoundingClientRect().height > availH; k++) { z -= 0.02; pg.style.zoom = z.toFixed(2); }
-    // 보고서는 남는 높이의 절반만큼 위를 띄워 쪽 가운데에 놓는다
-    if (pr.classList.contains('rep')) {
-      const left = availH - pg.getBoundingClientRect().height;
-      if (left > 0) pg.style.paddingTop = Math.floor(left / 2 * 0.95 / z) + 'px';
-    }
   });
   pr.setAttribute('style', keep);
 }
@@ -1074,7 +1073,7 @@ async function doPrint(kind) {
   const old = document.title;
   document.title = `${what}_${p.plan.name || S.code}`;
   const ps = document.createElement('style');
-  ps.textContent = `@media print{@page{size:A4;margin:${margin}mm}}`; document.head.appendChild(ps);
+  ps.textContent = `@media print{@page{size:A4;margin:${marginCss(margin)}}}`; document.head.appendChild(ps);
   window.print();
   ps.remove();
   document.title = old;
@@ -1174,6 +1173,8 @@ function finalPhotoPages(photos) {
   for (let i = 0; i < rows.length; i += 4) pages.push(rows.slice(i, i + 4));
   return pages;
 }
+/* 사진 설명 뒤에 어느 차시 사진인지 붙인다: '포스터 제작 (1차시)' */
+function photoCap(ph) { return [ph.caption, ph.label ? `(${ph.label})` : ''].filter(Boolean).join(' '); }
 function rowLabel(row) { return [...new Set(row.filter(Boolean).map(x => x.label))].join('\n'); }
 function printReport(p) {
   const d = finalReportBase(p);
@@ -1198,12 +1199,12 @@ function printReport(p) {
   </div>`;
   const pages2 = finalPhotoPages(d.photos).map((rows, pi) => `
   <div class="pg">
+    <div class="rhead">활동사진${pi ? ` (${pi + 1})` : ''}</div>
     <table class="pt rform rphoto">
-      <colgroup><col style="width:16%"><col style="width:42%"><col style="width:42%"></colgroup>
-      <tr><td colspan="3" class="rtitle">활동사진${pi ? ` (${pi + 1})` : ''}</td></tr>
+      <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
       ${rows.map(row => `
-      <tr class="phr"><th>${esc(rowLabel(row)).replace(/\n/g, '<br>')}</th>${row.map(ph => `<td class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : ''}</td>`).join('')}</tr>
-      <tr><th>사진설명</th>${row.map(ph => `<td class="c">${ph ? esc(ph.caption) : ''}</td>`).join('')}</tr>`).join('')}
+      <tr class="phr">${row.map(ph => `<td class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : ''}</td>`).join('')}</tr>
+      <tr>${row.map(ph => `<td class="c">${ph ? esc(photoCap(ph)) : ''}</td>`).join('')}</tr>`).join('')}
     </table>
   </div>`).join('');
   return page1 + pages2;

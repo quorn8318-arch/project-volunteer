@@ -293,15 +293,8 @@
     if (!tables.length) tables.push('');
     // 쪽마다: 제목(표 밖, 가운데 굵게) → 빈 줄 → 표
     // 쪽 본문 높이(A4 297mm - 위 20 - 아래 15 - 머리말 15 - 꼬리말 15 = 232mm)에서 남는 만큼의 절반을 빈 줄로 위에 둔다
-    const bodyH = 232 * MM, titleH = 13 * MM, lineH = 4.6 * MM;
-    const spacer = i => {
-      const n = Math.max(0, Math.floor(((bodyH - titleH - (estH[i] || 0)) / 2) * 0.85 / lineH));
-      return Array.from({ length: n }, () => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}"><hp:t/></hp:run></hp:p>`).join('');
-    };
     const paras = tables.map((tb, i) =>
-      `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}">${i ? '' : R.secpr}<hp:t/></hp:run></hp:p>`
-      + spacer(i)
-      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}"><hp:t>${x(titles[i] || '')}</hp:t></hp:run></hp:p>`
+      `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}">${i ? '' : R.secpr}<hp:t>${x(titles[i] || '')}</hp:t></hp:run></hp:p>`
       + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}"><hp:t/></hp:run></hp:p>`
       + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb}<hp:t/></hp:run></hp:p>`);
     const section = R.secOpen + paras.join('') + '</hs:sec>';
@@ -358,40 +351,40 @@
     const t1 = table(W1, rows1);
 
     // 사진 쪽
-    const W2 = [6800, 17860, 17860];
+    const W2 = [21260, 21260];   // 사진 두 칸(왼쪽 차시 칸 없음)
+    const pv = (j, body) => ({ c: j, bf: j ? BFv : (R.bfLeftCell || BFv), body });   // 양식처럼 표 바깥 좌우는 열어 둔다
     const photoTables = (d.photoPages || []).map((rows, pi) => {
-      const rr = [{ h: 2300, cells: [{ c: 0, cs: 3, bf: BFt, body: P(`활동사진${pi ? ` (${pi + 1})` : ''}`, 20, Cphoto) }] }];
+      const rr = [];
       rows.forEach(row => {
         const maxH = Math.round(40 * MM);   // 한 쪽에 네 줄(8장)이 들어가게
         let rowH = Math.round(34 * MM);
         const cells = row.items.map((ph, j) => {
-          if (!ph) return val(1 + j, P('', 25, Cv));
+          if (!ph) return pv(j, P('', 25, Cv));
           const m = String(ph.src).match(/^data:image\/(jpe?g|png|gif|bmp);base64,(.+)$/i);
-          if (!m) return val(1 + j, P('', 25, Cv));
+          if (!m) return pv(j, P('', 25, Cv));
           const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
           const ref = 'image' + (images.length + 1);
           images.push({ name: `BinData/${ref}.${ext}`, ref, ext, b64: m[2] });
-          let pw = W2[1] - 1300, pH = Math.round(pw * (ph.h || 3) / (ph.w || 4));
+          let pw = W2[0] - 1300, pH = Math.round(pw * (ph.h || 3) / (ph.w || 4));
           if (pH > maxH) { pH = maxH; pw = Math.round(maxH * (ph.w || 4) / (ph.h || 3)); }
           rowH = Math.max(rowH, pH + 600);
-          return val(1 + j, `<hp:p id="0" paraPrIDRef="25" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${picXml(ref, pw, pH)}<hp:t/></hp:run></hp:p>`);
+          return pv(j, `<hp:p id="0" paraPrIDRef="25" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${picXml(ref, pw, pH)}<hp:t/></hp:run></hp:p>`);
         });
-        rr.push({ h: rowH, cells: [lab(0, row.label || ''), ...cells] });
-        rr.push({ h: 2500, cells: [lab(0, '사진설명'), ...row.items.map((ph, j) => val(1 + j, P(ph ? ph.caption || '' : '', 23, Cc)))] });
+        rr.push({ h: rowH, cells });
+        rr.push({ h: 2500, cells: row.items.map((ph, j) => pv(j, P(ph ? [ph.caption, ph.label ? `(${ph.label})` : ''].filter(Boolean).join(' ') : '', 23, Cc))) });
       });
       return table(W2, rr);
     });
 
-    // 쪽 가운데 맞춤: 본문 232mm에서 남는 높이의 절반만큼 빈 줄(약 4.6mm)
     const bodyH = 232 * MM, lineH = 4.6 * MM;
     const blank = br => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${br ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}"><hp:t/></hp:run></hp:p>`;
-    const spacer = h => Array.from({ length: Math.max(0, Math.floor((bodyH - h) / 2 / lineH)) }, () => blank(false)).join('');
     const tblPara = tb => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb.xml}<hp:t/></hp:run></hp:p>`;
-    let body = `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}">${R.secpr}<hp:t/></hp:run></hp:p>`
-      + spacer(t1.H + 18 * MM)
-      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}"><hp:t>${x(d.title)}</hp:t></hp:run></hp:p>`
+    let body = `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}">${R.secpr}<hp:t>${x(d.title)}</hp:t></hp:run></hp:p>`
       + blank(false) + tblPara(t1);
-    photoTables.forEach(tb => { body += blank(true) + spacer(tb.H + 5 * MM) + tblPara(tb); });
+    // 사진 쪽: 제목(표 밖) → 빈 줄 → 표. 쪽 위에서부터(가운데 맞춤 없음)
+    photoTables.forEach((tb, i) => {
+      body += `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="1" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}"><hp:t>${x('활동사진' + (i ? ` (${i + 1})` : ''))}</hp:t></hp:run></hp:p>` + blank(false) + tblPara(tb);
+    });
     const section = R.secOpen + body + '</hs:sec>';
     return pack(t, R.header, section, d.title + ' - ' + (d.name || ''), images);
   };
