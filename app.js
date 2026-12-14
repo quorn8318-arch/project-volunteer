@@ -818,7 +818,7 @@ function vRecord(r, i, ed) {
             ${inp(`records.${i}.evals.${m.id}`, { ph: '한줄평가', ed })}`).join('')}
         </div>
       </div>
-      <div class="f"><span class="l">활동 사진 <span class="muted" style="font-weight:400">(증빙 자료)</span></span>
+      <div class="f"><span class="l">활동 사진, 포스터 <span class="muted" style="font-weight:400">(증빙 자료 · JPG, PNG, GIF 등 모든 그림 파일)</span></span>
         <div class="photos">
           ${(r.photos || []).map((ph, k) => `
             <div class="ph"><img data-photo="${esc(ph.id)}" alt="">
@@ -826,7 +826,7 @@ function vRecord(r, i, ed) {
               <div class="row" style="gap:6px"><button class="sm" data-act="getPhoto" data-i="${i}" data-k="${k}">내려받기</button>
               ${ed ? `<button class="sm bad" data-act="delPhoto" data-i="${i}" data-k="${k}">사진 빼기</button>` : ''}</div></div></div>`).join('')}
         </div>
-        ${ed ? `<label class="upl" style="margin-top:8px">📷 사진 올리기<input type="file" accept="image/*" multiple data-act="upload" data-i="${i}"></label>
+        ${ed ? `<label class="upl" style="margin-top:8px">📷 사진·그림 올리기<input type="file" accept="image/*,.heic,.heif,.tif,.tiff,.bmp,.svg,.webp,.avif" multiple data-act="upload" data-i="${i}"></label>
         <small>얼굴이 나오는 사진은 찍힌 사람의 동의를 받아 주세요.</small>` : ''}
       </div>
       <div class="f"><span class="l">첨부 파일 <span class="muted" style="font-weight:400">(증빙 자료 · 엑셀, PDF, 한글, 그림 등 모든 파일)</span></span>
@@ -907,7 +907,7 @@ function compress(file) {
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       res(c.toDataURL('image/jpeg', q));
     };
@@ -920,7 +920,17 @@ async function uploadFiles(i, files) {
   for (const f of files) {
     toast(`사진 올리는 중… (${f.name})`, 60000);
     try {
-      const dataUrl = await compress(f);
+      let dataUrl;
+      try { dataUrl = await compress(f); }
+      catch (e) {
+        // 브라우저가 화면에 못 그리는 그림 형식(HEIC·TIFF 등): 원본 그대로 첨부 파일로 올림
+        if (f.size > FILE_MAX) throw new Error(`${f.name} (${fsize(f.size)}): 파일 하나에 10MB까지 올릴 수 있어요.`);
+        const r2 = await sapi('uploadFile', { name: f.name, mime: f.type || 'application/octet-stream', data: await readB64(f) });
+        (rec.files = rec.files || []).push({ id: r2.id, name: f.name, size: f.size, mime: f.type || '' });
+        markDirty();
+        alertBox('첨부 파일로 올렸어요', `${esc(f.name)}<br>이 그림 형식은 화면에서 미리 볼 수 없어서, 아래 <b>첨부 파일</b> 칸에 원본 그대로 올렸어요. 보고서 사진 칸에 넣으려면 JPG나 PNG로 바꿔 다시 올려 주세요.`);
+        continue;
+      }
       const r = await sapi('uploadPhoto', { name: f.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: dataUrl.split(',')[1] });
       S.photos[r.id] = dataUrl;
       (rec.photos = rec.photos || []).push({ id: r.id, caption: '' });
