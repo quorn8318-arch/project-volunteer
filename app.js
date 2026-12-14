@@ -793,7 +793,7 @@ function reportSubmitBox(p) {
   if (s === 'plan_approved' || s === 'report_returned') return `
     <div class="box submitbox">
       <div><b>보고서 제출</b> <span class="muted">· 활동 기록 ${n}개${s === 'report_returned' ? ' · 선생님이 보완을 요청했어요' : ''}</span></div>
-      <p class="muted" style="margin:6px 0 10px">활동을 모두 마쳤으면 제출하세요. 계획서와 다른 날짜·차시로 활동했어도 제출할 수 있어요. 제출하면 선생님이 확인한 뒤 실적을 인정합니다.</p>
+      <p class="muted" style="margin:6px 0 10px">활동을 모두 마쳤으면 제출하세요. 계획서와 다른 날짜·차시로 활동했어도 제출할 수 있어요.<br>제출 후 선생님이 확인한 뒤 이상이 없으면 실적으로 인정될 수 있습니다.</p>
       <button class="pri" data-act="submit" data-stage="report">${s === 'report_returned' ? '고쳐서 다시 제출하기' : '보고서 제출하기'}</button>
     </div>`;
   if (s === 'report_submitted') return `<div class="note">보고서를 제출했어요. 선생님이 확인하고 있습니다. 고칠 것이 있으면 <button class="sm" data-act="unsubmit">제출 취소</button></div>`;
