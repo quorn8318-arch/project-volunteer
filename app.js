@@ -1193,6 +1193,7 @@ function printRecords(p) {
       <tr class="rcont"><th>활동 내용</th><td colspan="6" class="pre">${esc(g.lines.join('\n\n'))}</td></tr>
       ${photoTrs}
       <tr class="revs"><th>한줄평가<br>(잘된 점/<br>아쉬운 점)</th><td colspan="6">${g.evals.map(esc).join('<br>')}</td></tr>
+      <tr><th>첨부 파일</th><td colspan="6">${(g.files || []).length ? g.files.map(esc).join('<br>') : '없음'}</td></tr>
     </table>
   </div>`;
   }).join('');
@@ -1260,6 +1261,7 @@ function reportFormBase(p) {
         lines: String(r.content || '').split('\n').map(l => l.trim()).filter(Boolean),   // 문단마다 한 줄, 문단 사이에는 빈 줄을 넣어 보여 준다
         photos: (r.photos || []).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
         evals: ppl.map((m, k) => `${k + 1}. ${m.name} — ${String((r.evals || {})[m.id] || '').trim()}`),
+        files: (r.files || []).map((fl, k) => `${k + 1}. ${fl.name} (${fsize(fl.size)})`),
       };
     }),
   };

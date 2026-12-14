@@ -255,7 +255,9 @@
       // 쪽(본문 232mm)을 넘지 않게: 글 칸이 길면 사진 높이를 줄인다
       const valW0 = sub.reduce((a, b) => a + b, 0);
       const cl0 = (g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? ['', l] : [l]);
-      const fixedH = 2505 + 2739 + 2697 + 2697 + Math.max(12000, textH(cl0, valW0)) + Math.max(8000, textH(g.evals, valW0));
+      const fls = (g.files && g.files.length) ? g.files : ['없음'];
+      const flH = Math.max(2400, textH(fls, valW0));
+      const fixedH = 2505 + 2739 + 2697 + 2697 + Math.max(12000, textH(cl0, valW0)) + Math.max(8000, textH(g.evals, valW0)) + flH;
       const pr0 = window.photoRows(ph.length);
       const roomForPics = 232 * MM - 22 * MM - fixedH - pr0.length * (600 + 2519);
       const wantPics = pr0.reduce((a, n) => a + (n === 1 ? 60 : n === 2 ? 50 : 38) * MM, 0);
@@ -284,6 +286,7 @@
         row(2519, lab('사진 설명', 2519), ...items.map(({ j, p }) => cell(1 + j * cs, cs, 2519, BFv, P(p ? p.caption || '' : '', 23, Cc))));
       });
       row(8000, lab('한줄평가\n(잘된 점/\n아쉬운 점)', 8000, Clab9), val((g.evals.length ? g.evals : ['']).map(l => P(l, 11, Cc)).join(''), 8000, 'TOP'));
+      row(flH, lab('첨부 파일', flH), val(fls.map(l => P(l, 11, Cc)).join(''), flH));
       const H = heights.reduce((a, b) => a + b, 0), TW = W.reduce((a, b) => a + b, 0);
       const valW = sub.reduce((a, b) => a + b, 0);
       const cl = (g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? ['', l] : [l]);
