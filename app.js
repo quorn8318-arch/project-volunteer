@@ -823,7 +823,8 @@ function vRecord(r, i, ed) {
           ${(r.photos || []).map((ph, k) => `
             <div class="ph"><img data-photo="${esc(ph.id)}" alt="">
               <div class="cap">${inp(`records.${i}.photos.${k}.caption`, { ph: '사진 설명(간략)', ed })}
-              ${ed ? `<button class="sm bad" data-act="delPhoto" data-i="${i}" data-k="${k}">사진 빼기</button>` : ''}</div></div>`).join('')}
+              <div class="row" style="gap:6px"><button class="sm" data-act="getPhoto" data-i="${i}" data-k="${k}">내려받기</button>
+              ${ed ? `<button class="sm bad" data-act="delPhoto" data-i="${i}" data-k="${k}">사진 빼기</button>` : ''}</div></div></div>`).join('')}
         </div>
         ${ed ? `<label class="upl" style="margin-top:8px">📷 사진 올리기<input type="file" accept="image/*" multiple data-act="upload" data-i="${i}"></label>
         <small>얼굴이 나오는 사진은 찍힌 사람의 동의를 받아 주세요.</small>` : ''}
@@ -1546,6 +1547,12 @@ async function onClick(e) {
     case 'getFile': return busy(el, async () => {
       const r = p.records[+el.dataset.i];
       await downloadFile(r.files[+el.dataset.k]);
+    });
+    case 'getPhoto': return busy(el, async () => {
+      const r = p.records[+el.dataset.i], k = +el.dataset.k, ph = r.photos[k];
+      const url = await getPhoto(ph.id);
+      const base = `${(r.date || '').replace(/-/g, '')}_사진${k + 1}${ph.caption ? '_' + ph.caption : ''}`.replace(/[\\/:*?"<>|\n]/g, '_').slice(0, 80);
+      const a = document.createElement('a'); a.href = url; a.download = base + '.jpg'; document.body.appendChild(a); a.click(); a.remove();
     });
     case 'delPhoto': {
       const r = p.records[+el.dataset.i];
