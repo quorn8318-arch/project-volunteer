@@ -1083,9 +1083,14 @@ function fitPages(pr, margin) {
   const keep = pr.getAttribute('style') || '';
   pr.style.cssText = `display:block;position:absolute;left:-10000px;top:0;width:${210 - margin * 2}mm;font-size:10.5pt;background:#fff`;
   pr.querySelectorAll('.pg').forEach(pg => {
-    pg.style.zoom = '';
+    pg.style.zoom = ''; pg.style.paddingTop = '';
     let z = 1;
     for (let k = 0; k < 40 && pg.getBoundingClientRect().height > availH; k++) { z -= 0.02; pg.style.zoom = z.toFixed(2); }
+    // 보고서는 남는 높이의 절반만큼 위를 띄워 쪽 가운데에 놓는다
+    if (pr.classList.contains('rep')) {
+      const left = availH - pg.getBoundingClientRect().height;
+      if (left > 0) pg.style.paddingTop = Math.floor(left / 2 * 0.95 / z) + 'px';
+    }
   });
   pr.setAttribute('style', keep);
 }
