@@ -207,3 +207,4 @@ table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} 
 .rform tr.ph3 td.rph img{max-height:44mm;max-width:100%}
 .rform .rrec+.rrec{margin-top:2mm}
 #print.rep .rform th,#print.rep .rform td{font-size:9.5pt}
+.rform .rev+.rev{margin-top:1mm}

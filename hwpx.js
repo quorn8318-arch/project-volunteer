@@ -288,6 +288,8 @@
       items.forEach(({ j, p }) => capRow.push(cell(1 + j * cs, cs, 1, 1800, j === n - 1 ? BFr : BFin, P(p ? p.caption || '' : '사진 내용 설명', 24, Cn))));
       row(1800, capRow);
     });
+    const evBody = (d.evals || []).flatMap(e => [P(`○ ${e.who}`, 0, Cb), ...e.items.map(l => P(`  - ${l}`, 0, Cn))]).join('') || P('', 0, Cn);
+    row(4000, [cell(0, 1, 1, 4000, BFlab, P('학생별', 20, C0) + P('한줄평가', 20, C0)), cell(1, 6, 1, 4000, BFr, evBody, 'TOP')]);
     const resBody = [P('○ 실천 결과', 0, Cb), ...(d.result.length ? d.result : ['']).map(l => P(`  - ${l}`, 0, Cn)),
       P('○ 실천 후 느낀점', 0, Cb), ...(d.feel.length ? d.feel : ['']).map(l => P(`  - ${l}`, 0, Cn))].join('');
     row(8000, [cell(0, 1, 1, 8000, BFlab, P('실천 결과', 20, C0) + P('및', 20, C0) + P('느낀점', 20, C0)), cell(1, 6, 1, 8000, BFr, resBody, 'TOP')]);

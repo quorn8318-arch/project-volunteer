@@ -1068,6 +1068,7 @@ function printReport(p) {
       <tr><th rowspan="${2 + per.length * 2}">활동 내용</th><td class="c rsub"><b>활동 기간</b></td><td colspan="5">${esc(d.period)}</td></tr>
       <tr><td colspan="6">${recs}</td></tr>
       ${photoTrs}
+      <tr><th>학생별<br>한줄평가</th><td colspan="6">${d.evals.map(e => `<div class="rev"><b>${esc(e.who)}</b>${e.items.length ? e.items.map(t => `<br>&nbsp;&nbsp;- ${esc(t)}`).join('') : ''}</div>`).join('')}</td></tr>
       <tr><th>실천 결과<br>및<br>느낀점</th><td colspan="6"><b>○ 실천 결과</b>${li(d.result)}<br><b>○ 실천 후 느낀점</b>${li(d.feel)}</td></tr>
     </table>
   </div>`;
@@ -1131,6 +1132,11 @@ function reportFormBase(p) {
     photos: (chosen.length ? chosen : all).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
     result: clean(rp.summary),
     feel: [...clean(ev.good), ...clean(ev.change)],
+    // 학생별 한줄평가: 활동 기록마다 남긴 평가를 학생별로 모은다
+    evals: students(p).map(m => ({
+      who: `${m.sid} ${m.name}${m.leader ? '(대표)' : ''}`,
+      items: recs.filter(r => String((r.evals || {})[m.id] || '').trim()).map(r => `${md(r.date)} ${String(r.evals[m.id]).trim()}`),
+    })),
   };
 }
 /* 사진 칸 나누기: 1~3장은 한 줄, 4장은 2+2, 그 밖은 3장씩(마지막이 1장이면 2+2) */
