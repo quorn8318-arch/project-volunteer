@@ -45,7 +45,7 @@ const TYPES = [
 const ROLES = ['학생', '지도교사', '기타'];
 const TABS = [
   ['plan', '① 활동 계획서', '계획'], ['members', '② 참여자·안전', '계획'],
-  ['records', '③ 활동 기록', '실행'], ['report', '④ 보고서 작성하기', '평가']
+  ['records', '③ 활동 기록', '실행'], ['report', '④ 보고서 작성·제출', '평가']
 ];
 const STAGES = { prep: '1. 준비하기', act: '2. 활동하기', eval: '3. 평가하기' };
 const NEIS_BAD = ['깨달', '느꼈', '느낌', '배웠', '성장', '보람', '뿌듯', '감동'];
@@ -523,7 +523,7 @@ function vStatus() {
     acts = `<button data-act="reloadProject">동의 현황 새로고침</button><button data-act="unsubmit">제출 취소(받은 동의 초기화)</button>`;
   }
   if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ③ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
-  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④ 보고서 작성하기에서 활동평가를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
+  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④ 보고서 작성·제출에서 활동평가를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
   if (s === 'report_returned') { msg = `<div class="note warn"><b>보고서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.report)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">고쳐서 다시 제출하기</button>`; }
   if (s === 'report_submitted') { msg = `<div class="note">선생님이 결과 보고서를 검토하고 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
   if (s === 'done') { msg = `<div class="note ok"><b>봉사활동 실적이 인정되었습니다.</b> 수고했어요!${cmt(rv.report)}</div>`; }
@@ -786,6 +786,20 @@ function vRecord(r, i, ed) {
   </details>`;
 }
 
+/* ④ 탭 맨 아래 제출 칸: 상태에 따라 제출 / 제출 취소 / 안내 */
+function reportSubmitBox(p) {
+  const s = p.status;
+  const n = (p.records || []).length;
+  if (s === 'plan_approved' || s === 'report_returned') return `
+    <div class="box submitbox">
+      <div><b>보고서 제출</b> <span class="muted">· 활동 기록 ${n}개${s === 'report_returned' ? ' · 선생님이 보완을 요청했어요' : ''}</span></div>
+      <p class="muted" style="margin:6px 0 10px">활동을 모두 마쳤으면 제출하세요. 계획서와 다른 날짜·차시로 활동했어도 제출할 수 있어요. 제출하면 선생님이 확인한 뒤 실적을 인정합니다.</p>
+      <button class="pri" data-act="submit" data-stage="report">${s === 'report_returned' ? '고쳐서 다시 제출하기' : '보고서 제출하기'}</button>
+    </div>`;
+  if (s === 'report_submitted') return `<div class="note">보고서를 제출했어요. 선생님이 확인하고 있습니다. 고칠 것이 있으면 <button class="sm" data-act="unsubmit">제출 취소</button></div>`;
+  if (s === 'done') return `<div class="note ok"><b>봉사활동 실적이 인정되었습니다.</b> 수고했어요!</div>`;
+  return `<div class="note">계획서가 승인되고 ③ 활동 기록을 쓴 뒤에 여기서 보고서를 제출할 수 있어요.</div>`;
+}
 function tReport() {
   const p = P(), ed = runEd(), d = finalReportBase(p);
   const nPh = d.photos.length;
@@ -807,6 +821,7 @@ function tReport() {
         <tr><th>활동사진</th><td>${nPh ? `③에 올린 사진 ${nPh}장` : '<span class="muted">③ 활동 기록에 사진을 올리면 들어가요.</span>'}</td></tr>
       </table>
     </div>
+    ${S.teacherView ? '' : reportSubmitBox(p)}
     ${S.teacherView ? `<div class="f"><span class="l">지도교사 피드백(보고서에는 들어가지 않아요)</span>
       <textarea id="tfb" rows="3" placeholder="지도교사 피드백">${esc(p.teacherFeedback || '')}</textarea>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="pri" data-act="tfeedback">피드백 저장</button></div></div>`
@@ -961,23 +976,18 @@ function checkPlan(p) {
   return { e, w };
 }
 function checkReport(p) {
+  // 제출을 막는 것은 '활동 기록이 하나도 없음'과 '활동평가 없음'뿐. 계획과 다른 날짜·차시여도 제출할 수 있다.
   const e = [], w = [], t = s => String(s || '').trim();
-  const recs = p.records || [], span = planSpan(p.plan || {});
-  if (!recs.length) e.push(['records', '활동 기록이 하나도 없습니다.']);
+  const recs = p.records || [];
+  if (!recs.length) e.push(['records', '활동 기록이 하나도 없습니다. ③ 활동 기록을 먼저 써 주세요.']);
+  if (!t((p.report || {}).summary)) e.push(['report', '활동평가를 적어 주세요.']);
   recs.forEach(r => {
     const d = md(r.date) || '날짜 없는 기록';
-    if (!r.date) e.push(['records', '날짜가 빠진 활동 기록이 있습니다.']);
-    if (!(+r.hours > 0)) e.push(['records', `${d}: 봉사 시간을 적어 주세요.`]);
-    if (+r.hours > 8 && !r.dateEnd) e.push(['records', `${d}: 하루 8시간을 넘습니다.`]);
-    if (!t(r.content)) e.push(['records', `${d}: 활동 내용을 적어 주세요.`]);
-    if (!t(r.place)) e.push(['records', `${d}: 활동 장소를 적어 주세요.`]);
-    if (!(r.attendees || []).length) e.push(['records', `${d}: 참여자를 체크해 주세요.`]);
-    const pl = p.plan || {};
-    if (r.date && span.start && (r.date < span.start || r.date > span.end)) w.push(['records', `${d}: 승인된 계획의 차시 날짜(${md(span.start)}~${md(span.end)}) 밖이에요.`]);
-    (r.attendees || []).forEach(id => { const m = (p.members || []).find(x => x.id === id); if (m && !t((r.evals || {})[id])) w.push(['records', `${d}: ${m.name || '참여자'}의 한줄평가가 비어 있어요.`]); });
+    const miss = [!r.date && '날짜', !(+r.hours > 0) && '봉사 시간', !t(r.content) && '활동 내용', !t(r.place) && '장소', !(r.attendees || []).length && '참여자'].filter(Boolean);
+    if (miss.length) w.push(['records', `${d}: ${miss.join('·')} 칸이 비어 있어요.`]);
+    if (+r.hours > 8 && !r.dateEnd) w.push(['records', `${d}: 하루 8시간을 넘습니다.`]);
   });
-  if (!recs.some(r => (r.photos || []).length)) w.push(['records', '사진 등 증빙 자료가 하나도 없어요. 결과 심의에 증빙 자료가 필요합니다.']);
-  if (!t((p.report || {}).summary)) e.push(['report', '활동평가를 적어 주세요.']);
+  if (recs.length && !recs.some(r => (r.photos || []).length)) w.push(['records', '사진이 하나도 없어요. 보고서 활동사진 칸이 비게 됩니다.']);
   if (!t((p.plan || {}).topic)) w.push(['plan', '① 계획서의 주제가 비어 있어 보고서 ‘활동주제’ 칸이 빕니다.']);
   return { e, w };
 }
