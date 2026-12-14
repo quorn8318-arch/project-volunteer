@@ -1061,9 +1061,9 @@ function printReport(p) {
     }).join('');
     return `
   <div class="pg">
+    <div class="rhead">${esc(g.title)}</div>
     <table class="pt rform">
       <colgroup><col style="width:15.8%"><col><col><col><col><col><col></colgroup>
-      <tr><td colspan="7" class="rtitle">${esc(g.title)}</td></tr>
       <tr><th>프로젝트명</th><td colspan="6">${esc(g.name)}</td></tr>
       <tr><th>인적사항</th><td colspan="6">${esc(g.members)}</td></tr>
       <tr><th>활동 기간</th><td colspan="6">${esc(g.period)}</td></tr>

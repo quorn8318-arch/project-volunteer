@@ -227,6 +227,7 @@
     const label = 7565, sub = [6719, 6718, 6719, 6718, 6719, 6718];
     const W = [label, ...sub];
     const P = (text, pp, cp) => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`}</hp:run></hp:p>`;
+    const titles = (d.pages || []).map(g => g.title);
     const tables = (d.pages || []).map(g => {
       const rows = [], heights = []; let r = 0;
       const cell = (c, cs, h, bf, body, va = 'CENTER') => {
@@ -237,7 +238,6 @@
       const lab = (text, h, cp = Clab) => cell(0, 1, h, BFlab, text.split('\n').map(l => P(l, 20, cp)).join(''));
       const val = (body, h, va) => cell(1, 6, h, BFv, body, va);
 
-      row(2168, cell(0, 7, 2168, BFt, P(g.title, 20, Ctitle)));
       row(2505, lab('프로젝트명', 2505), val(P(g.name, 27, Cv), 2505));
       row(2739, lab('인적사항', 2739), val(P(g.members, 26, Cv), 2739));
       row(2697, lab('활동 기간', 2697), val(P(g.period, 22, Cv), 2697));
@@ -273,7 +273,11 @@
       return `<hp:tbl id="${id()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="7" cellSpacing="0" borderFillIDRef="6" noAdjust="0"><hp:sz width="${TW}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>${rows.map(x => `<hp:tr>${x}</hp:tr>`).join('')}</hp:tbl>`;
     });
     if (!tables.length) tables.push('');
-    const paras = tables.map((tb, i) => `<hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${i ? '' : R.secpr}${tb}<hp:t/></hp:run></hp:p>`);
+    // 쪽마다: 제목(표 밖, 가운데 굵게) → 빈 줄 → 표
+    const paras = tables.map((tb, i) =>
+      `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}">${i ? '' : R.secpr}<hp:t>${x(titles[i] || '')}</hp:t></hp:run></hp:p>`
+      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}"><hp:t/></hp:run></hp:p>`
+      + `<hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb}<hp:t/></hp:run></hp:p>`);
     const section = R.secOpen + paras.join('') + '</hs:sec>';
     return pack(t, R.header, section, '학생주도 프로젝트 봉사활동 운영 보고서 - ' + ((d.pages[0] || {}).name || ''), images);
   };
