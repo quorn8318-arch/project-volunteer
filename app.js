@@ -1048,30 +1048,32 @@ function printPlan(p) {
   </div>`;
 }
 function printReport(p) {
-  const d = reportFormBase(p), per = photoRows(d.photos.length);
-  let k = 0;
-  const photoTrs = per.map(n => {
-    const cs = 6 / n, items = [];
-    for (let j = 0; j < n; j++) items.push(d.photos[k++]);
-    return `<tr class="ph${n}">${items.map(ph => `<td colspan="${cs}" class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : '활동 사진'}</td>`).join('')}</tr>
-      <tr>${items.map(ph => `<td colspan="${cs}" class="c">${ph ? esc(ph.caption) : '사진 내용 설명'}</td>`).join('')}</tr>`;
-  }).join('');
-  const recs = d.records.map(r => `<div class="rrec"><b>${esc(r.head)}</b><br> • 장소: ${esc(r.place)}<br> • 내용${r.lines.map(l => `<br>&nbsp;&nbsp;&nbsp;- ${esc(l)}`).join('')}</div>`).join('');
-  const li = a => (a.length ? a : ['']).map(l => `<br>&nbsp;&nbsp;- ${esc(l)}`).join('');
-  return `
+  const d = reportFormBase(p);
+  if (!d.pages.length) return '<div class="pg"><p>아직 활동 기록이 없습니다. ③ 활동 기록을 쓰면 차시마다 보고서가 한 장씩 만들어집니다.</p></div>';
+  return d.pages.map(g => {
+    const per = photoRows(g.photos.length);
+    let k = 0;
+    const photoTrs = per.map(n => {
+      const cs = 6 / n, items = [];
+      for (let j = 0; j < n; j++) items.push(g.photos[k++]);
+      return `<tr class="ph${n}"><th>활동 사진</th>${items.map(ph => `<td colspan="${cs}" class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : ''}</td>`).join('')}</tr>
+      <tr><th>사진 설명</th>${items.map(ph => `<td colspan="${cs}" class="c">${ph ? esc(ph.caption) : ''}</td>`).join('')}</tr>`;
+    }).join('');
+    return `
   <div class="pg">
     <table class="pt rform">
       <colgroup><col style="width:15.8%"><col><col><col><col><col><col></colgroup>
-      <tr><td colspan="7" class="rtitle">${esc(d.title)}</td></tr>
-      <tr><th>프로젝트명</th><td colspan="6" class="c"><b>${esc(d.name)}</b></td></tr>
-      <tr><th>인적사항</th><td colspan="6">${esc(d.members)}</td></tr>
-      <tr><th rowspan="${2 + per.length * 2}">활동 내용</th><td class="c rsub"><b>활동 기간</b></td><td colspan="5">${esc(d.period)}</td></tr>
-      <tr><td colspan="6">${recs}</td></tr>
+      <tr><td colspan="7" class="rtitle">${esc(g.title)}</td></tr>
+      <tr><th>프로젝트명</th><td colspan="6">${esc(g.name)}</td></tr>
+      <tr><th>인적사항</th><td colspan="6">${esc(g.members)}</td></tr>
+      <tr><th>활동 기간</th><td colspan="6">${esc(g.period)}</td></tr>
+      <tr><th>활동 장소</th><td colspan="6">${esc(g.place)}</td></tr>
+      <tr class="rcont"><th>활동 내용</th><td colspan="6" class="pre">${esc(g.lines.join('\n'))}</td></tr>
       ${photoTrs}
-      <tr><th>학생별<br>한줄평가</th><td colspan="6">${d.evals.map(e => `<div class="rev"><b>${esc(e.who)}</b>${e.items.length ? e.items.map(t => `<br>&nbsp;&nbsp;- ${esc(t)}`).join('') : ''}</div>`).join('')}</td></tr>
-      <tr><th>실천 결과<br>및<br>느낀점</th><td colspan="6"><b>○ 실천 결과</b>${li(d.result)}<br><b>○ 실천 후 느낀점</b>${li(d.feel)}</td></tr>
+      <tr class="revs"><th>한줄평가<br>(잘된 점/<br>아쉬운 점)</th><td colspan="6">${g.evals.map(esc).join('<br>')}</td></tr>
     </table>
   </div>`;
+  }).join('');
 }
 /* 보고서: 여백 8mm, 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 */
 const REP_MARGIN = 8;    // 보고서 쪽 여백(mm)
@@ -1110,33 +1112,29 @@ async function doPrint(kind) {
 }
 
 /* 선생님 화면: 계획서·보고서를 한글 파일(.hwpx)로 내려받기 — 결재 올리기 전에 고칠 수 있게 */
-/* 운영 보고서 양식에 넣을 내용(사진은 id만) — 인쇄와 한글 파일이 같이 쓴다 */
+/* 차시별 운영 보고서(「운영 보고서 N차」 양식)에 넣을 내용 — 활동 기록 하나가 한 장. 사진은 id만.
+   인쇄와 한글 파일이 같이 쓴다 */
 function reportFormBase(p) {
-  const pl = p.plan, rp = p.report || {}, ev = p.evaluation || {};
+  const pl = p.plan;
   const recs = (p.records || []).slice().sort((a, b) => (sessNo(p, a) || 99) - (sessNo(p, b) || 99) || String(a.date).localeCompare(String(b.date)));
-  const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
-  const total = coreRound(recs.reduce((s, r) => s + (+r.hours || 0), 0));
-  const clean = t => String(t || '').split('\n').map(l => l.replace(/^\s*[•·\-*○]\s*/, '').trim()).filter(Boolean);
-  const wd = d => { const x = parseD(d); return x ? `(${WD[x.getDay()]})` : ''; };
-  // 사진: 보고서에 고른 사진(⑤), 고른 게 없으면 활동 기록의 모든 사진
-  const all = recs.flatMap(r => r.photos || []);
-  const chosen = all.filter(ph => (rp.photoStage || {})[ph.id]);
+  const st = students(p);
+  const who = m => `${m.sid} ${m.name}${m.leader ? '(대표)' : ''}`;
   return {
-    title: '학생주도 프로젝트 봉사활동 운영 보고서',
-    name: pl.name || '',
-    members: students(p).map(m => `${m.sid} ${m.name}${m.leader ? '(대표)' : ''}`).join(', '),
-    period: dates.length ? `${korDate(dates[0])}～ ${korDate(dates[dates.length - 1])} ( ${dayCount(dates[0], dates[dates.length - 1])} )일간,  총 ( ${total} )시간` : `총 ( ${total} )시간`,
-    records: recs.map(r => ({
-      head: `○ ${korDate(r.date)}${wd(r.date)}${r.dateEnd ? ' ~ ' + korDate(r.dateEnd) : ''}${r.start && r.end ? `  ${r.start}~${r.end}` : ''}${r.hours ? ` (${r.hours}시간)` : ''}`,
-      place: r.place || '', lines: clean(r.content) })),
-    photos: (chosen.length ? chosen : all).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
-    result: clean(rp.summary),
-    feel: [...clean(ev.good), ...clean(ev.change)],
-    // 학생별 한줄평가: 활동 기록마다 남긴 평가를 학생별로 모은다
-    evals: students(p).map(m => ({
-      who: `${m.sid} ${m.name}${m.leader ? '(대표)' : ''}`,
-      items: recs.filter(r => String((r.evals || {})[m.id] || '').trim()).map(r => `${md(r.date)} ${String(r.evals[m.id]).trim()}`),
-    })),
+    pages: recs.map((r, i) => {
+      const att = st.filter(m => (r.attendees || []).includes(m.id));
+      const ppl = att.length ? att : st;
+      const end = r.dateEnd || r.date;
+      return {
+        title: `학생주도 프로젝트 봉사활동 운영 보고서 ${sessNo(p, r) || i + 1}차`,
+        name: pl.name || '',
+        members: ppl.map(who).join(', '),
+        period: r.date ? `${korDate(r.date)}～ ${korDate(end)} ( ${dayCount(r.date, end)} )일간,  총 ( ${r.hours || ''} )시간` : `총 ( ${r.hours || ''} )시간`,
+        place: r.place || '',
+        lines: String(r.content || '').split('\n').map(l => l.trimEnd()).filter((l, k, a) => l.trim() || (k && k < a.length - 1)),
+        photos: (r.photos || []).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
+        evals: ppl.map((m, k) => `${k + 1}. ${m.name} — ${String((r.evals || {})[m.id] || '').trim()}`),
+      };
+    }),
   };
 }
 /* 사진 칸 나누기: 1~3장은 한 줄, 4장은 2+2, 그 밖은 3장씩(마지막이 1장이면 2+2) */
@@ -1149,15 +1147,18 @@ function photoRows(n) {
   return per;
 }
 async function reportFormData(p) {
-  const d = reportFormBase(p), photos = [];
-  for (const ph of d.photos) {
-    try {
-      const src = await getPhoto(ph.id);
-      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-      photos.push({ src, w: im.naturalWidth, h: im.naturalHeight, caption: ph.caption });
-    } catch (e) { }
+  const d = reportFormBase(p);
+  for (const pg of d.pages) {
+    const photos = [];
+    for (const ph of pg.photos) {
+      try {
+        const src = await getPhoto(ph.id);
+        const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+        photos.push({ src, w: im.naturalWidth, h: im.naturalHeight, caption: ph.caption });
+      } catch (e) { }
+    }
+    pg.photos = photos;
   }
-  d.photos = photos;
   return d;
 }
 
