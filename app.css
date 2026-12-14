@@ -238,3 +238,7 @@ button.s{border:0;font:inherit;cursor:pointer}
 .steps button.s:hover{outline:2px solid var(--pri);outline-offset:1px}
 table.kv th{width:110px;text-align:left;white-space:nowrap;background:#f3f5f9}
 .hlist{margin:8px 0 0;padding-left:18px;font-size:13px}
+.files{display:flex;flex-direction:column;gap:6px}
+.fl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fafbfc}
+.fl .fi{font-size:18px}
+.fl .fn{flex:1;min-width:0;overflow-wrap:anywhere}

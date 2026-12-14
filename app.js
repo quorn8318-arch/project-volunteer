@@ -143,6 +143,13 @@ const Demo = {
         const id = 'demo' + uid(); db.photos[id] = { code: key, mime: q.mime, data: q.data }; this.put(db);
         return { ok: true, id };
       }
+      case 'uploadFile': {
+        r = auth();
+        if (RUN_EDIT.indexOf(r.data.status) < 0) throw new Error('지금은 파일을 올릴 수 없는 상태입니다.');
+        const id = 'demo' + uid(); db.photos[id] = { code: key, mime: q.mime || 'application/octet-stream', data: q.data };
+        try { this.put(db); } catch (e) { throw new Error('체험 모드에서는 작은 파일만 올릴 수 있어요.'); }
+        return { ok: true, id };
+      }
       case 'photo': {
         if (q.teacher) teach(); else auth();
         const ph = db.photos[q.id]; if (!ph || ph.code !== key) throw new Error('이 프로젝트의 사진이 아닙니다.');
@@ -530,7 +537,7 @@ function stepDetail(p, i) {
     body = r.decision ? kv([['결과', r.decision === 'approve' ? '<b style="color:var(--ok)">승인</b>' : '<b style="color:var(--bad)">보완 요청</b>'], ['처리 시각', esc(hm(r.at))], ['선생님 의견', cmt(r)]]) + hl(H(/^계획서 (승인|보완)/)) : none;
   } else if (i === 3) {
     const recs = (p.records || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    body = recs.length ? `<table class="t"><tr><th>날짜</th><th class="num">시간</th><th>활동 내용</th><th class="num">사진</th></tr>${recs.map(r => `<tr><td class="nw">${esc(md(r.date))}</td><td class="num">${+r.hours || 0}</td><td>${esc(t(r.content).split('\n')[0])}</td><td class="num">${(r.photos || []).length}</td></tr>`).join('')}</table>
+    body = recs.length ? `<table class="t"><tr><th>날짜</th><th class="num">시간</th><th>활동 내용</th><th class="num">사진</th><th class="num">파일</th></tr>${recs.map(r => `<tr><td class="nw">${esc(md(r.date))}</td><td class="num">${+r.hours || 0}</td><td>${esc(t(r.content).split('\n')[0])}</td><td class="num">${(r.photos || []).length}</td><td class="num">${(r.files || []).length}</td></tr>`).join('')}</table>
       <p class="muted">총 ${recs.length}회 · ${recs.reduce((a, x) => a + (+x.hours || 0), 0)}시간</p>` : none;
     btn = go('records', '③ 활동 기록 보기');
   } else if (i === 4) {
@@ -790,7 +797,7 @@ function vRecord(r, i, ed) {
     <summary>${sessNo(p, r) ? `<span class="chip blue">${sessNo(p, r)}차시</span>` : (r.sessionId === undefined ? '' : '<span class="chip">계획 외</span>')}<span>${esc(md(r.date) || '날짜 미정')}${r.dateEnd ? ' ~ ' + esc(md(r.dateEnd)) : ''}</span>
       <span class="chip">${r.hours ? r.hours + '시간' : '시간 미정'}</span>
       <span class="muted" style="font-weight:400">${esc(first)}</span>
-      <span class="sp"></span>${(r.photos || []).length ? `<span class="chip">사진 ${r.photos.length}</span>` : ''}</summary>
+      <span class="sp"></span>${(r.photos || []).length ? `<span class="chip">사진 ${r.photos.length}</span>` : ''}${(r.files || []).length ? `<span class="chip">파일 ${r.files.length}</span>` : ''}</summary>
     <div class="in stack">
       <div class="grid g2">
         ${fld('활동 날짜', inp(`records.${i}.date`, { type: 'date', ed }), { req: 1 })}
@@ -820,6 +827,16 @@ function vRecord(r, i, ed) {
         </div>
         ${ed ? `<label class="upl" style="margin-top:8px">📷 사진 올리기<input type="file" accept="image/*" multiple data-act="upload" data-i="${i}"></label>
         <small>얼굴이 나오는 사진은 찍힌 사람의 동의를 받아 주세요.</small>` : ''}
+      </div>
+      <div class="f"><span class="l">첨부 파일 <span class="muted" style="font-weight:400">(증빙 자료 · 엑셀, PDF, 한글, 그림 등 모든 파일)</span></span>
+        ${(r.files || []).length ? `<div class="files">${r.files.map((fl, k) => `
+          <div class="fl"><span class="fi">${fileIcon(fl.name)}</span>
+            <span class="fn">${esc(fl.name)} <span class="muted">${fsize(fl.size)}</span></span>
+            <button class="sm" data-act="getFile" data-i="${i}" data-k="${k}">내려받기</button>
+            ${ed ? `<button class="sm bad" data-act="delFile" data-i="${i}" data-k="${k}">빼기</button>` : ''}</div>`).join('')}</div>`
+          : ed ? '' : '<span class="muted">없음</span>'}
+        ${ed ? `<label class="upl" style="margin-top:8px">📎 파일 올리기<input type="file" multiple data-act="uploadAny" data-i="${i}"></label>
+        <small>파일 하나에 10MB까지 올릴 수 있어요.</small>` : ''}
       </div>
       ${ed ? `<div class="row"><span class="sp"></span><button class="sm bad" data-act="delRecord" data-i="${i}">이 기록 삭제</button></div>` : ''}
     </div>
@@ -912,6 +929,51 @@ async function uploadFiles(i, files) {
   toast('사진을 올렸어요.');
   S.openRec.add(rec.id);
   rerenderTab();
+}
+
+/* =================== 첨부 파일 =================== */
+const FILE_MAX = 10 * 1024 * 1024;
+function fsize(n) { n = +n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+function fileIcon(name) {
+  const x = (String(name).match(/\.(\w+)$/) || [])[1] || ''; const e = x.toLowerCase();
+  return /^(xlsx?|csv|cell)$/.test(e) ? '📊' : e === 'pdf' ? '📕' : /^(hwpx?|docx?|txt|show|pptx?)$/.test(e) ? '📄' : /^(jpe?g|png|gif|webp|heic|bmp)$/.test(e) ? '🖼️' : /^(mp4|mov|avi|mp3|m4a|wav)$/.test(e) ? '🎞️' : /^(zip|7z|rar)$/.test(e) ? '🗜️' : '📎';
+}
+function readB64(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => rej(new Error(file.name + ': 파일을 읽지 못했습니다.'));
+    fr.readAsDataURL(file);
+  });
+}
+async function uploadAnyFiles(i, files) {
+  const rec = P().records[i];
+  for (const f of files) {
+    if (f.size > FILE_MAX) { alertBox('파일이 너무 커요', `${esc(f.name)} (${fsize(f.size)})<br>파일 하나에 10MB까지 올릴 수 있어요.`); continue; }
+    if (!f.size) { alertBox('빈 파일이에요', esc(f.name)); continue; }
+    toast(`파일 올리는 중… (${f.name})`, 120000);
+    try {
+      const data = await readB64(f);
+      let r;
+      try { r = await sapi('uploadFile', { name: f.name, mime: f.type || 'application/octet-stream', data }); }
+      catch (e) { if (/알 수 없는 요청/.test(e.message)) throw new Error('서버가 아직 파일 올리기를 지원하지 않아요. 담당 선생님께 알려 주세요.'); throw e; }
+      (rec.files = rec.files || []).push({ id: r.id, name: f.name, size: f.size, mime: f.type || '' });
+      markDirty();
+    } catch (e) { alertBox('파일을 올리지 못했어요', esc(e.message)); }
+  }
+  toast('파일을 올렸어요.');
+  S.openRec.add(rec.id);
+  rerenderTab();
+}
+async function downloadFile(fl) {
+  toast(`파일 받는 중… (${fl.name})`, 60000);
+  const r = S.teacherView ? await tapi('photo', { code: S.code, id: fl.id, teacher: true }) : await sapi('photo', { id: fl.id });
+  const bin = atob(r.photo.data), u8 = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+  const url = URL.createObjectURL(new Blob([u8], { type: r.photo.mime || fl.mime || 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = fl.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('내려받았어요.');
 }
 
 /* =================== 저장 =================== */
@@ -1471,9 +1533,20 @@ async function onClick(e) {
     }
     case 'delRecord': {
       const r = p.records[+el.dataset.i];
-      if (!(await ask('활동 기록 삭제', `${esc(md(r.date) || '이')} 기록을 지울까요? 올린 사진도 기록에서 빠집니다.`, '지우기', 'bad'))) return;
+      if (!(await ask('활동 기록 삭제', `${esc(md(r.date) || '이')} 기록을 지울까요? 올린 사진과 파일도 기록에서 빠집니다.`, '지우기', 'bad'))) return;
       p.records.splice(+el.dataset.i, 1); markDirty(); rerenderTab(); break;
     }
+    case 'delFile': {
+      const r = p.records[+el.dataset.i];
+      const fl = (r.files || [])[+el.dataset.k];
+      if (!fl || !(await ask('첨부 파일 빼기', `${esc(fl.name)} 파일을 이 기록에서 뺄까요?`, '빼기', 'bad'))) return;
+      r.files.splice(+el.dataset.k, 1);
+      S.openRec.add(r.id); markDirty(); rerenderTab(); break;
+    }
+    case 'getFile': return busy(el, async () => {
+      const r = p.records[+el.dataset.i];
+      await downloadFile(r.files[+el.dataset.k]);
+    });
     case 'delPhoto': {
       const r = p.records[+el.dataset.i];
       const ph = r.photos.splice(+el.dataset.k, 1)[0];
@@ -1603,6 +1676,7 @@ app.addEventListener('input', e => {
 app.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.act === 'upload' && el.files.length) { const files = [...el.files]; el.value = ''; uploadFiles(+el.dataset.i, files); }
+  if (el.dataset.act === 'uploadAny' && el.files.length) { const files = [...el.files]; el.value = ''; uploadAnyFiles(+el.dataset.i, files); }
 });
 
 app.addEventListener('keydown', e => {
