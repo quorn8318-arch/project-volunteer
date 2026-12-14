@@ -197,3 +197,13 @@ table.t tr.click:hover td{background:#f6f8fd}
 #print.rep .pphotos img{height:56mm}
 #print.rep .blk{margin-bottom:3mm}
 table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} @media (max-width:560px){table.sesslist th:nth-child(3),table.sesslist td:nth-child(3){display:none}}
+/* 운영 보고서 양식(인쇄) */
+.rform th{background:#E7F4F6;width:15.8%}
+.rform td.rtitle{background:#6FBA2C;text-align:center;font-size:13pt;font-weight:400;border-left:0;border-right:0}
+.rform td.rsub{white-space:nowrap;width:14%}
+.rform td.rph{height:34mm;vertical-align:middle}
+.rform tr.ph1 td.rph img{max-height:85mm;max-width:100%}
+.rform tr.ph2 td.rph img{max-height:62mm;max-width:100%}
+.rform tr.ph3 td.rph img{max-height:44mm;max-width:100%}
+.rform .rrec+.rrec{margin-top:2mm}
+#print.rep .rform th,#print.rep .rform td{font-size:9.5pt}

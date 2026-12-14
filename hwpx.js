@@ -241,11 +241,7 @@
 
     // 사진 줄 나누기: 1~3장은 한 줄, 4장은 2+2, 그 밖은 3장씩(남는 줄은 칸을 넓힌다)
     const ph = d.photos || [];
-    let per = [];
-    if (!ph.length) per = [3];
-    else if (ph.length <= 3) per = [ph.length];
-    else if (ph.length === 4) per = [2, 2];
-    else { let n = ph.length; while (n > 0) { per.push(Math.min(3, n)); n -= 3; } if (per[per.length - 1] === 1 && per.length > 1) { per[per.length - 2] = 2; per[per.length - 1] = 2; } }
+    const per = window.photoRows(ph.length);
     const span = 2 + per.length * 2;   // 활동 기간 + 활동 내역 + (사진 + 설명) × 줄 수
 
     const recBody = (d.records || []).flatMap((rc, i) => [

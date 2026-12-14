@@ -1048,64 +1048,29 @@ function printPlan(p) {
   </div>`;
 }
 function printReport(p) {
-  const pl = p.plan, rp = p.report || {}, ev = p.evaluation || {};
-  const recs = (p.records || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
-  const total = coreRound(recs.reduce((s, r) => s + (+r.hours || 0), 0));
-  const name = id => ((p.members || []).find(m => m.id === id) || {}).name || '';
-  const stagePhotos = k => recs.flatMap(r => (r.photos || []).filter(ph => (rp.photoStage || {})[ph.id] === STAGES[k]));
-  const fig = ph => `<figure><img data-photo="${esc(ph.id)}" alt=""><figcaption>${esc(ph.caption || '')}</figcaption></figure>`;
+  const d = reportFormBase(p), per = photoRows(d.photos.length);
+  let k = 0;
+  const photoTrs = per.map(n => {
+    const cs = 6 / n, items = [];
+    for (let j = 0; j < n; j++) items.push(d.photos[k++]);
+    return `<tr class="ph${n}">${items.map(ph => `<td colspan="${cs}" class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : '활동 사진'}</td>`).join('')}</tr>
+      <tr>${items.map(ph => `<td colspan="${cs}" class="c">${ph ? esc(ph.caption) : '사진 내용 설명'}</td>`).join('')}</tr>`;
+  }).join('');
+  const recs = d.records.map(r => `<div class="rrec"><b>${esc(r.head)}</b><br> • 장소: ${esc(r.place)}<br> • 내용${r.lines.map(l => `<br>&nbsp;&nbsp;&nbsp;- ${esc(l)}`).join('')}</div>`).join('');
+  const li = a => (a.length ? a : ['']).map(l => `<br>&nbsp;&nbsp;- ${esc(l)}`).join('');
   return `
   <div class="pg">
-    ${signBox()}
-    <h1>봉사활동 보고서</h1>
-    <table class="pt">
-      <colgroup><col style="width:17%"><col><col style="width:14%"><col style="width:20%"></colgroup>
-      <tr><th>활동주제</th><td colspan="3">${esc(rp.topic)}</td></tr>
-      <tr><th>프로젝트명<br>(봉사활동명)</th><td colspan="3">${esc(pl.name)}</td></tr>
-      <tr><th>활동목표</th><td colspan="3" class="pre">${esc(pl.motive)}</td></tr>
-      <tr><th>활동기간</th><td>${dates.length ? `${korDate(dates[0])}부터 ${korDate(dates[dates.length - 1])}까지 ( ${dayCount(dates[0], dates[dates.length - 1])} )일간, 총 ( ${total} )시간` : ''}</td><th>활동횟수</th><td class="c">( ${recs.length} )회</td></tr>
-      <tr><th>봉사장소</th><td colspan="3">${esc([...new Set((pl.sessions || []).map(x => x.place).filter(Boolean))].join(', '))}</td></tr>
-      <tr><th>봉사인원</th><td colspan="3">${memberType(p)}</td></tr>
+    <table class="pt rform">
+      <colgroup><col style="width:15.8%"><col><col><col><col><col><col></colgroup>
+      <tr><td colspan="7" class="rtitle">${esc(d.title)}</td></tr>
+      <tr><th>프로젝트명</th><td colspan="6" class="c"><b>${esc(d.name)}</b></td></tr>
+      <tr><th>인적사항</th><td colspan="6">${esc(d.members)}</td></tr>
+      <tr><th rowspan="${2 + per.length * 2}">활동 내용</th><td class="c rsub"><b>활동 기간</b></td><td colspan="5">${esc(d.period)}</td></tr>
+      <tr><td colspan="6">${recs}</td></tr>
+      ${photoTrs}
+      <tr><th>실천 결과<br>및<br>느낀점</th><td colspan="6"><b>○ 실천 결과</b>${li(d.result)}<br><b>○ 실천 후 느낀점</b>${li(d.feel)}</td></tr>
     </table>
-    <table class="pt">
-      <colgroup><col style="width:16%"><col><col style="width:17%"><col style="width:10%"><col style="width:9%"></colgroup>
-      <tr><th>활동일정<br>(월/일)</th><th>활동 내용</th><th>활동 장소</th><th>활동인원<br>(실인원)</th><th>활동<br>시간</th></tr>
-      ${recs.map(r => `<tr><td class="c">${esc(md(r.date))}${r.dateEnd ? '~' + esc(md(r.dateEnd)) : ''}</td><td class="pre">${esc(String(r.content || '').split('\n')[0])}</td><td class="c">${esc(r.place)}</td><td class="c">${(r.attendees || []).length}명</td><td class="c">${r.hours || ''}</td></tr>`).join('')}
-      <tr><th>활동평가</th><td colspan="4" class="pre">${esc(rp.summary)}</td></tr>
-    </table>
-    <table class="pt">
-      <colgroup><col style="width:16%"><col style="width:20%"><col style="width:14%"><col style="width:14%"><col></colgroup>
-      <tr><th>학번</th><th>성명</th><th>참여 횟수</th><th>봉사 시간</th><th>나이스 활동내용</th></tr>
-      ${coreStudentHours(p).map((h, i) => `<tr><td class="c">${esc(h.sid)}</td><td class="c">${esc(h.name)}${isLead(p, h.id) ? ' (대표)' : ''}</td><td class="c">${h.count}회</td><td class="c">${h.hours}시간</td>${i === 0 ? `<td rowspan="${students(p).length}">${esc(rp.neis)}</td>` : ''}</tr>`).join('')}
-    </table>
-  </div>
-  <div class="pg">
-    <h1>활 동 사 진</h1>
-    ${Object.keys(STAGES).map(k => { const ps = stagePhotos(k); return ps.length ? `<div class="blk"><h2>${STAGES[k]}</h2><div class="pphotos">${ps.map(fig).join('')}</div></div>` : ''; }).join('') || '<p>보고서에 넣을 사진을 ⑤ 결과 보고서에서 골라 주세요.</p>'}
-  </div>
-  <div class="pg">
-    <h1>활동 평가하기</h1>
-    <table class="pt"><colgroup><col style="width:20%"><col></colgroup>
-      <tr><th>잘된 점/<br>아쉬운 점</th><td class="pre" style="height:45mm">${esc(ev.good)}</td></tr>
-      <tr><th>향후<br>개선방법</th><td class="pre" style="height:35mm">${esc(ev.improve)}</td></tr>
-      <tr><th>활동을 통해<br>변화된 점<br>(역량 등)</th><td class="pre" style="height:45mm">${esc(ev.change)}</td></tr>
-      <tr><th>지도교사<br>피드백</th><td class="pre" style="height:35mm">${esc(p.teacherFeedback)}</td></tr>
-    </table>
-  </div>
-  ${recs.map(r => `
-  <div class="pg">
-    <h2>활동 기록 — ${esc(fmtDate(r.date))}${r.dateEnd ? ' ~ ' + esc(fmtDate(r.dateEnd)) : ''}</h2>
-    <table class="pt"><colgroup><col style="width:17%"><col></colgroup>
-      <tr><th>참여인원/명단</th><td>${(r.attendees || []).length}명 / ${esc((r.attendees || []).map(name).join(', '))}</td></tr>
-      <tr><th>활동일자</th><td>${esc(fmtDate(r.date))}${r.dateEnd ? ' ~ ' + esc(fmtDate(r.dateEnd)) : ''} ${r.start && r.end ? esc(r.start + '~' + r.end) : ''} (${r.hours || ''}시간)</td></tr>
-      <tr><th>프로젝트명</th><td>${esc(pl.name)}</td></tr>
-      <tr><th>활동장소</th><td>${esc(r.place)}</td></tr>
-      <tr><th>활동내용</th><td class="pre">${esc(r.content)}</td></tr>
-      <tr><th>한줄평가<br>(잘된 점/<br>아쉬운 점)</th><td>${(r.attendees || []).map((id, k) => `${k + 1}. ${esc(name(id))} — ${esc((r.evals || {})[id])}`).join('<br>')}</td></tr>
-    </table>
-    ${(r.photos || []).length ? `<div class="pphotos">${r.photos.map(fig).join('')}</div>` : ''}
-  </div>`).join('')}`;
+  </div>`;
 }
 /* 보고서: 여백 8mm, 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 */
 const REP_MARGIN = 8;    // 보고서 쪽 여백(mm)
@@ -1144,8 +1109,8 @@ async function doPrint(kind) {
 }
 
 /* 선생님 화면: 계획서·보고서를 한글 파일(.hwpx)로 내려받기 — 결재 올리기 전에 고칠 수 있게 */
-/* 운영 보고서 양식에 넣을 내용 */
-async function reportFormData(p) {
+/* 운영 보고서 양식에 넣을 내용(사진은 id만) — 인쇄와 한글 파일이 같이 쓴다 */
+function reportFormBase(p) {
   const pl = p.plan, rp = p.report || {}, ev = p.evaluation || {};
   const recs = (p.records || []).slice().sort((a, b) => (sessNo(p, a) || 99) - (sessNo(p, b) || 99) || String(a.date).localeCompare(String(b.date)));
   const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
@@ -1155,15 +1120,6 @@ async function reportFormData(p) {
   // 사진: 보고서에 고른 사진(⑤), 고른 게 없으면 활동 기록의 모든 사진
   const all = recs.flatMap(r => r.photos || []);
   const chosen = all.filter(ph => (rp.photoStage || {})[ph.id]);
-  const list = chosen.length ? chosen : all;
-  const photos = [];
-  for (const ph of list) {
-    try {
-      const src = await getPhoto(ph.id);
-      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-      photos.push({ src, w: im.naturalWidth, h: im.naturalHeight, caption: ph.caption || '' });
-    } catch (e) { }
-  }
   return {
     title: '학생주도 프로젝트 봉사활동 운영 보고서',
     name: pl.name || '',
@@ -1172,10 +1128,31 @@ async function reportFormData(p) {
     records: recs.map(r => ({
       head: `○ ${korDate(r.date)}${wd(r.date)}${r.dateEnd ? ' ~ ' + korDate(r.dateEnd) : ''}${r.start && r.end ? `  ${r.start}~${r.end}` : ''}${r.hours ? ` (${r.hours}시간)` : ''}`,
       place: r.place || '', lines: clean(r.content) })),
-    photos,
+    photos: (chosen.length ? chosen : all).map(ph => ({ id: ph.id, caption: ph.caption || '' })),
     result: clean(rp.summary),
     feel: [...clean(ev.good), ...clean(ev.change)],
   };
+}
+/* 사진 칸 나누기: 1~3장은 한 줄, 4장은 2+2, 그 밖은 3장씩(마지막이 1장이면 2+2) */
+function photoRows(n) {
+  if (!n) return [3];
+  if (n <= 3) return [n];
+  if (n === 4) return [2, 2];
+  const per = []; while (n > 0) { per.push(Math.min(3, n)); n -= 3; }
+  if (per[per.length - 1] === 1) { per[per.length - 2] = 2; per[per.length - 1] = 2; }
+  return per;
+}
+async function reportFormData(p) {
+  const d = reportFormBase(p), photos = [];
+  for (const ph of d.photos) {
+    try {
+      const src = await getPhoto(ph.id);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+      photos.push({ src, w: im.naturalWidth, h: im.naturalHeight, caption: ph.caption });
+    } catch (e) { }
+  }
+  d.photos = photos;
+  return d;
 }
 
 async function doHwpx(kind) {
