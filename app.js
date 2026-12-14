@@ -1039,9 +1039,9 @@ function printRecords(p) {
   }).join('');
 }
 /* 쪽 여백(mm) [위, 오른쪽, 아래, 왼쪽]. 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 한다.
-   보고서(차시별 활동기록·최종 보고서)는 한글 양식과 같게: 위 15mm + 머리말 15mm, 좌우 20mm, 아래 15mm + 꼬리말 15mm */
-const REP_MARGIN = [30, 20, 30, 20];
-const PLAN_MARGIN = [10, 10, 10, 10];
+   세 문서 모두 위는 15mm + 머리말 5mm = 20mm(한글 파일과 같게). 보고서 좌우 20mm·아래 30mm, 계획서 좌우·아래 10mm */
+const REP_MARGIN = [20, 20, 30, 20];
+const PLAN_MARGIN = [20, 10, 10, 10];
 const mg = m => Array.isArray(m) ? m : [m, m, m, m];
 const marginCss = m => mg(m).map(v => v + 'mm').join(' ');
 function fitPages(pr, margin) {
@@ -1249,7 +1249,7 @@ async function doHwpx(kind) {
     await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { img.remove(); } }));
     await Promise.all(imgs.map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; })));
     const what = kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서';
-    const blob = htmlToHwpx(box, `${what} - ${p.plan.name || S.code}`, { center: kind === 'plan' });
+    const blob = htmlToHwpx(box, `${what} - ${p.plan.name || S.code}`);
     const fname = `${what}_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = fname;
