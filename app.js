@@ -1039,8 +1039,8 @@ function printRecords(p) {
   }).join('');
 }
 /* 쪽 여백(mm) [위, 오른쪽, 아래, 왼쪽]. 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 한다.
-   세 문서 모두 위는 15mm + 머리말 5mm = 20mm(한글 파일과 같게). 보고서 좌우 20mm·아래 30mm, 계획서 좌우·아래 10mm */
-const REP_MARGIN = [20, 20, 30, 20];
+   세 문서 모두 위는 15mm + 머리말 5mm = 20mm(한글 파일과 같게). 보고서 좌우 20mm·아래 10mm, 계획서 좌우·아래 10mm */
+const REP_MARGIN = [20, 20, 10, 20];
 const PLAN_MARGIN = [20, 10, 10, 10];
 const mg = m => Array.isArray(m) ? m : [m, m, m, m];
 const marginCss = m => mg(m).map(v => v + 'mm').join(' ');
