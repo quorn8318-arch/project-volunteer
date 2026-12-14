@@ -309,12 +309,29 @@
   };
 
   /* root: 인쇄용 HTML이 들어 있는 요소. title: 문서 제목 */
-  window.htmlToHwpx = function (root, title) {
+  /* opt.center: 쪽마다 위에 빈 줄을 넣어 위아래 가운데에 놓는다.
+     높이는 브라우저에서 잰 .pg 높이로 어림한다(한글 본문 높이 277mm, 빈 줄 하나 ≈ 6.6mm). */
+  window.HWPX_CENTER = { bodyMM: 277, lineMM: 6.6, k: 0.53, safe: 1.0 };   // k: 한글 높이 ÷ 브라우저 높이(실측)
+  window.htmlToHwpx = function (root, title, opt = {}) {
     const t = T(); if (!t) throw new Error('한글 서식 파일을 불러오지 못했습니다.');
     uid = 1000;
     const ctx = { images: [] };
     const paras = [];
-    [...root.querySelectorAll(':scope > .pg')].forEach((pg, i) => paras.push(...page(pg, ctx, i === 0)));
+    const cfg = window.HWPX_CENTER;
+    [...root.querySelectorAll(':scope > .pg')].forEach((pg, i) => {
+      const out = page(pg, ctx, i === 0);
+      if (opt.center && out.length) {
+        const hMM = pg.getBoundingClientRect().height / (96 / 25.4) * cfg.k;
+        const n = Math.max(0, Math.floor((cfg.bodyMM - hMM) / 2 * cfg.safe / cfg.lineMM));
+        if (n) {
+          const br = /^<hp:p [^>]*pageBreak="1"/.test(out[0]);
+          if (br) out[0] = out[0].replace('pageBreak="1"', 'pageBreak="0"');
+          const sp = Array.from({ length: n }, (_, j) => para('', P.body, C.body, { br: br && j === 0 }));
+          out.unshift(...sp);
+        }
+      }
+      paras.push(...out);
+    });
     if (!paras.length) paras.push(para('', P.body, C.body));
     // 첫 문단에 쪽 설정(secPr)을 넣는다
     paras[0] = paras[0].replace(/(<hp:run charPrIDRef="\d+">)/, `$1${t.secpr}`);

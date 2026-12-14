@@ -1182,7 +1182,7 @@ async function doHwpx(kind) {
     return;
   }
   const box = document.createElement('div');
-  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:190mm';
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:180mm';
   box.innerHTML = kind === 'plan' ? printPlan(p) : printReport(p);
   document.body.appendChild(box);
   try {
@@ -1191,7 +1191,7 @@ async function doHwpx(kind) {
     await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { img.remove(); } }));
     await Promise.all(imgs.map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; })));
     const what = kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서';
-    const blob = htmlToHwpx(box, `${what} - ${p.plan.name || S.code}`);
+    const blob = htmlToHwpx(box, `${what} - ${p.plan.name || S.code}`, { center: kind === 'plan' });
     const fname = `${what}_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = fname;
