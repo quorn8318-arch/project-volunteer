@@ -308,6 +308,94 @@
     return pack(t, R.header, section, '학생주도 프로젝트 봉사활동 운영 보고서 - ' + ((d.pages[0] || {}).name || ''), images);
   };
 
+  /* 「학생주도 프로젝트 봉사활동 보고서」(최종): 1쪽 계획·기록 요약 표, 다음 쪽부터 활동사진(한 줄에 두 장).
+     d = finalReportData() 결과. 서식은 운영 보고서 양식(rep1)의 것을 쓴다. */
+  window.finalReportHwpx = function (d) {
+    const t = T(), R = t.rep1;
+    uid = 3000;
+    const images = [];
+    const BFt = 7, BFlab = 8, BFv = 5;
+    const Ctitle = R.titleChar || 17, Clab = 7, Csub = 19, Cv = 11, Cc = 18, Cphoto = 17;
+    const P = (text, pp, cp) => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`}</hp:run></hp:p>`;
+    const Ps = (lines, pp, cp) => (lines.length ? lines : ['']).map(l => P(l, pp, cp)).join('');
+    // 표 만들기: rows = [{ h, cells: [{ c, cs, rs, bf, body, va }] }]
+    const table = (W, rows) => {
+      const TW = W.reduce((a, b) => a + b, 0);
+      const trs = rows.map((row, r) => row.cells.map(cl => {
+        const cs = cl.cs || 1, rs = cl.rs || 1;
+        const w = W.slice(cl.c, cl.c + cs).reduce((a, b) => a + b, 0);
+        const h = rows.slice(r, r + rs).reduce((a, b) => a + b.h, 0);
+        return `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${cl.bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="${cl.va || 'CENTER'}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${cl.body}</hp:subList><hp:cellAddr colAddr="${cl.c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cs}" rowSpan="${rs}"/><hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`;
+      }).join(''));
+      const H = rows.reduce((a, b) => a + b.h, 0);
+      return { H, xml: `<hp:tbl id="${id()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="${W.length}" cellSpacing="0" borderFillIDRef="6" noAdjust="0"><hp:sz width="${TW}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>${trs.map(x => `<hp:tr>${x}</hp:tr>`).join('')}</hp:tbl>` };
+    };
+    const lab = (c, text, o = {}) => ({ c, cs: o.cs, rs: o.rs, bf: BFlab, body: String(text).split('\n').map(l => P(l, 20, o.cp || Clab)).join('') });
+    const val = (c, body, o = {}) => ({ c, cs: o.cs, bf: BFv, body, va: o.va });
+    // 글 길이로 칸 높이 어림(9~10pt 한 줄 ≈ 4.6mm)
+    const textH = (lines, widthHU) => {
+      const per = Math.max(6, Math.floor((widthHU - 1020) / MM / 3.4));
+      const n = (lines.length ? lines : ['']).reduce((a, l) => a + Math.max(1, Math.ceil(String(l).length / per)), 0);
+      return Math.round(n * 4.6 * MM + 600);
+    };
+
+    // 1쪽
+    const W1 = [6800, 5000, 14560, 6380, 5100, 4680], full = W1.slice(1).reduce((a, b) => a + b, 0);
+    const rows1 = [];
+    const goal = d.goal.map(l => '• ' + l);
+    rows1.push({ h: 2400, cells: [lab(0, '활동주제'), val(1, P(d.topic, 23, Cv), { cs: 5 })] });
+    rows1.push({ h: 2700, cells: [lab(0, '프로젝트명\n(봉사활동명)'), val(1, P(d.name, 23, Cv), { cs: 5 })] });
+    rows1.push({ h: Math.max(3200, textH(goal, full)), cells: [lab(0, '활동목표'), val(1, Ps(goal, 27, Cv), { cs: 5 })] });
+    rows1.push({ h: 2400, cells: [lab(0, '활동기간'), val(1, P(d.period, 23, Cv), { cs: 2 }), lab(3, '활동횟수'), val(4, P(`${d.count}회`, 23, Cv), { cs: 2 })] });
+    rows1.push({ h: 2400, cells: [lab(0, '봉사장소'), val(1, P(d.places, 23, Cv), { cs: 5 })] });
+    rows1.push({ h: 2400, cells: [lab(0, '봉사인원'), val(1, P(d.people, 23, Cv), { cs: 5 })] });
+    const nR = d.rows.length;
+    rows1.push({ h: 2900, cells: [lab(0, '세부\n활동내용', { rs: nR + 2 }),
+      lab(1, '활동일정\n(월/일)', { cp: Csub }), lab(2, '활동 내용', { cp: Csub }), lab(3, '활동 장소', { cp: Csub }), lab(4, '활동인원\n(실인원)', { cp: Csub }), lab(5, '활동시간', { cp: Csub })] });
+    d.rows.forEach(r => rows1.push({ h: Math.max(2300, textH([r.content], W1[2])), cells: [1, 2, 3, 4, 5].map((c, k) => val(c, P([r.date, r.content, r.place, r.people, r.hours][k], 23, Cc))) }));
+    rows1.push({ h: 2300, cells: [val(1, P('합계', 20, Clab), { cs: 4 }), val(5, P(`${d.hours}시간`, 20, Clab))] });
+    rows1.push({ h: Math.max(10000, textH(d.eval, full)), cells: [lab(0, '활동평가'), val(1, Ps(d.eval, 27, Cv), { cs: 5, va: 'TOP' })] });
+    const t1 = table(W1, rows1);
+
+    // 사진 쪽
+    const W2 = [6800, 17860, 17860];
+    const photoTables = (d.photoPages || []).map((rows, pi) => {
+      const rr = [{ h: 2300, cells: [{ c: 0, cs: 3, bf: BFt, body: P(`활동사진${pi ? ` (${pi + 1})` : ''}`, 20, Cphoto) }] }];
+      rows.forEach(row => {
+        const maxH = Math.round(40 * MM);   // 한 쪽에 네 줄(8장)이 들어가게
+        let rowH = Math.round(34 * MM);
+        const cells = row.items.map((ph, j) => {
+          if (!ph) return val(1 + j, P('', 25, Cv));
+          const m = String(ph.src).match(/^data:image\/(jpe?g|png|gif|bmp);base64,(.+)$/i);
+          if (!m) return val(1 + j, P('', 25, Cv));
+          const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+          const ref = 'image' + (images.length + 1);
+          images.push({ name: `BinData/${ref}.${ext}`, ref, ext, b64: m[2] });
+          let pw = W2[1] - 1300, pH = Math.round(pw * (ph.h || 3) / (ph.w || 4));
+          if (pH > maxH) { pH = maxH; pw = Math.round(maxH * (ph.w || 4) / (ph.h || 3)); }
+          rowH = Math.max(rowH, pH + 600);
+          return val(1 + j, `<hp:p id="0" paraPrIDRef="25" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${picXml(ref, pw, pH)}<hp:t/></hp:run></hp:p>`);
+        });
+        rr.push({ h: rowH, cells: [lab(0, row.label || ''), ...cells] });
+        rr.push({ h: 2500, cells: [lab(0, '사진설명'), ...row.items.map((ph, j) => val(1 + j, P(ph ? ph.caption || '' : '', 23, Cc)))] });
+      });
+      return table(W2, rr);
+    });
+
+    // 쪽 가운데 맞춤: 본문 232mm에서 남는 높이의 절반만큼 빈 줄(약 4.6mm)
+    const bodyH = 232 * MM, lineH = 4.6 * MM;
+    const blank = br => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${br ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}"><hp:t/></hp:run></hp:p>`;
+    const spacer = h => Array.from({ length: Math.max(0, Math.floor((bodyH - h) / 2 / lineH)) }, () => blank(false)).join('');
+    const tblPara = tb => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb.xml}<hp:t/></hp:run></hp:p>`;
+    let body = `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}">${R.secpr}<hp:t/></hp:run></hp:p>`
+      + spacer(t1.H + 18 * MM)
+      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}"><hp:t>${x(d.title)}</hp:t></hp:run></hp:p>`
+      + blank(false) + tblPara(t1);
+    photoTables.forEach(tb => { body += blank(true) + spacer(tb.H + 5 * MM) + tblPara(tb); });
+    const section = R.secOpen + body + '</hs:sec>';
+    return pack(t, R.header, section, d.title + ' - ' + (d.name || ''), images);
+  };
+
   /* root: 인쇄용 HTML이 들어 있는 요소. title: 문서 제목 */
   /* opt.center: 쪽마다 위에 빈 줄을 넣어 위아래 가운데에 놓는다.
      높이는 브라우저에서 잰 .pg 높이로 어림한다(한글 본문 높이 277mm, 빈 줄 하나 ≈ 6.6mm). */

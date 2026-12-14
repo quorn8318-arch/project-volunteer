@@ -213,3 +213,9 @@ table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} 
 .rhead{text-align:center;font-size:16pt;font-weight:700;margin:0 0 7mm}
 .rhead,.rform{width:168mm;margin-left:auto;margin-right:auto}
 .rhead{width:auto}
+/* 최종 보고서 */
+.rfin th.sub{background:#E7F4F6;font-size:9pt}
+.rfin tr.rev td{height:40mm;vertical-align:top}
+.rphoto td.rtitle{font-size:12pt;font-weight:700;padding:1.5mm 0}
+.rphoto td.rph{height:58mm;vertical-align:middle;padding:1mm}
+.rphoto td.rph img{max-height:56mm;max-width:100%}

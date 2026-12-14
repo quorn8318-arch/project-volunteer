@@ -45,7 +45,7 @@ const TYPES = [
 const ROLES = ['학생', '지도교사', '기타'];
 const TABS = [
   ['plan', '① 활동 계획서', '계획'], ['members', '② 참여자·안전', '계획'],
-  ['records', '③ 활동 기록', '실행'], ['evaluate', '④ 활동 평가', '평가'], ['report', '⑤ 결과 보고서', '평가']
+  ['records', '③ 활동 기록', '실행'], ['report', '④ 보고서 작성하기', '평가']
 ];
 const STAGES = { prep: '1. 준비하기', act: '2. 활동하기', eval: '3. 평가하기' };
 const NEIS_BAD = ['깨달', '느꼈', '느낌', '배웠', '성장', '보람', '뿌듯', '감동'];
@@ -493,7 +493,7 @@ function vStatus() {
     acts = `<button data-act="reloadProject">동의 현황 새로고침</button><button data-act="unsubmit">제출 취소(받은 동의 초기화)</button>`;
   }
   if (s === 'plan_submitted') { msg = `<div class="note">${solo(p) ? '' : '팀원 모두 동의해서 '}선생님께 계획서 승인 요청이 올라갔어요. 승인되면 ③ 활동 기록을 쓸 수 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
-  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④·⑤를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
+  if (s === 'plan_approved') { msg = `<div class="note ok"><b>계획이 승인됐어요.</b> 활동한 날마다 ③에 기록하고 사진을 올리세요. 활동을 마치면 ④ 보고서 작성하기에서 활동평가를 쓰고 보고서를 제출합니다.${cmt(rv.plan)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">결과 보고서 제출하기</button>`; }
   if (s === 'report_returned') { msg = `<div class="note warn"><b>보고서 보완 요청</b>이 왔어요. 고친 뒤 다시 제출하세요.${cmt(rv.report)}</div>`; acts = `<button class="pri" data-act="submit" data-stage="report">고쳐서 다시 제출하기</button>`; }
   if (s === 'report_submitted') { msg = `<div class="note">선생님이 결과 보고서를 검토하고 있어요.</div>`; acts = `<button data-act="unsubmit">제출 취소</button>`; }
   if (s === 'done') { msg = `<div class="note ok"><b>봉사활동 실적이 인정되었습니다.</b> 수고했어요!${cmt(rv.report)}</div>`; }
@@ -504,8 +504,10 @@ function vStatus() {
     ${S.teacherView ? vTeacherPanel() : msg}
     <div class="row">${acts}<span class="sp"></span>
       <button data-act="print" data-kind="plan">계획서 인쇄·PDF</button>
+      <button data-act="print" data-kind="records">차시별 활동기록 인쇄·PDF</button>
       <button data-act="print" data-kind="report">보고서 인쇄·PDF</button>
       ${IS_TEACHER ? `<button data-act="hwpx" data-kind="plan">계획서 한글 파일</button>
+      <button data-act="hwpx" data-kind="records">차시별 활동기록 한글 파일</button>
       <button data-act="hwpx" data-kind="report">보고서 한글 파일</button>` : ''}
     </div>
   </div>`;
@@ -572,7 +574,7 @@ function lockNote(kind) {
 }
 
 function vTab() {
-  return ({ discover: tDiscover, plan: tPlan, members: tMembers, records: tRecords, evaluate: tEvaluate, report: tReport }[S.tab] || tPlan)();
+  return ({ discover: tDiscover, plan: tPlan, members: tMembers, records: tRecords, report: tReport, evaluate: tReport }[S.tab] || tPlan)();
 }
 
 function tDiscover() {
@@ -748,63 +750,32 @@ function vRecord(r, i, ed) {
   </details>`;
 }
 
-function tEvaluate() {
-  const p = P(), ed = runEd();
-  return `${lockNote('run')}
-  <h3>3단계 활동 평가하기</h3>
-  <p class="muted" style="margin-top:0">팀이 함께 돌아보고 정리해요.</p>
-  <div class="stack">
-    ${fld('잘된 점 / 아쉬운 점', area('evaluation.good', { rows: 4, ed }), { req: 1 })}
-    ${fld('향후 개선 방법', area('evaluation.improve', { rows: 3, ed }), { req: 1 })}
-    ${fld('활동을 통해 변화된 점(역량 등)', area('evaluation.change', { rows: 4, ed }), { req: 1 })}
-    <div class="f"><span class="l">지도교사 피드백</span>
-      ${S.teacherView
-        ? `<textarea id="tfb" rows="4" placeholder="지도교사 피드백">${esc(p.teacherFeedback || '')}</textarea>
-           <div class="row" style="margin-top:8px"><span class="sp"></span><button class="pri" data-act="tfeedback">피드백 저장</button></div>`
-        : `<div class="box" style="min-height:60px">${p.teacherFeedback ? nl(p.teacherFeedback) : '<span class="muted">선생님이 적어 주시는 칸입니다.</span>'}</div>`}
-    </div>
-  </div>`;
-}
-
 function tReport() {
-  const p = P(), ed = runEd(), rp = p.report || {};
-  const recs = (p.records || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
-  const total = coreRound(recs.reduce((s, r) => s + (+r.hours || 0), 0));
-  const allPhotos = recs.flatMap(r => (r.photos || []).map(ph => ({ ph, r })));
-  const n = (rp.neis || '').length;
+  const p = P(), ed = runEd(), d = finalReportBase(p);
+  const nPh = d.photos.length;
   return `${lockNote('run')}
-  <h3>3단계 봉사활동 보고서</h3>
-  <p class="muted" style="margin-top:0">기간·횟수·시간·세부 활동은 ③ 활동 기록에서 자동으로 채워집니다.</p>
+  <h3>3단계 봉사활동 보고서 작성하기</h3>
+  <p class="muted" style="margin-top:0">새로 쓸 것은 <b>활동평가</b> 하나뿐이에요. 나머지는 ① 계획서와 ③ 활동 기록·사진에서 자동으로 채워집니다.</p>
   <div class="stack">
-    ${fld('활동 주제', inp('report.topic', { ph: '예: 분리배출 습관 변화를 통한 학교 환경 개선', ed }), { req: 1 })}
+    ${fld('활동평가', area('report.summary', { rows: 6, ed, ph: '목표를 얼마나 이뤘는지, 활동 전과 비교해 달라진 점, 참여한 학생들이 보여 준 태도와 배운 점' }), { req: 1, hint: '보고서 맨 아래 ‘활동평가’ 칸에 들어가요.' })}
     <div class="box">
-      <div class="grid g3">
-        <div><span class="mini">활동 기간(기록 기준)</span><b>${dates.length ? `${esc(fmtDate(dates[0]))} ~ ${esc(fmtDate(dates[dates.length - 1]))}` : '—'}</b></div>
-        <div><span class="mini">활동 횟수 / 총 시간</span><b>${recs.length}회 / ${total}시간</b></div>
-        <div><span class="mini">봉사 인원</span><b>${esc(p.type)}형 · 학생 ${students(p).length}명</b></div>
-      </div>
-      <div class="row" style="margin-top:10px">${hoursChips(p)}</div>
+      <div class="row" style="margin-bottom:6px"><b>보고서에 자동으로 들어가는 내용</b><span class="sp"></span>
+        <button class="sm" data-act="print" data-kind="report">보고서 미리보기(인쇄·PDF)</button></div>
+      <table class="t sesslist">
+        <tr><th>활동주제</th><td>${esc(d.topic) || '<span class="muted">① 계획서의 주제</span>'}</td></tr>
+        <tr><th>프로젝트명</th><td>${esc(d.name)}</td></tr>
+        <tr><th>활동기간</th><td>${esc(d.period)} · 활동횟수 ${d.count}회 · 총 ${d.hours}시간</td></tr>
+        <tr><th>봉사장소</th><td>${esc(d.places)}</td></tr>
+        <tr><th>봉사인원</th><td>${esc(d.people)}</td></tr>
+        <tr><th>세부 활동내용</th><td>③ 활동 기록 ${d.rows.length}개</td></tr>
+        <tr><th>활동사진</th><td>${nPh ? `③에 올린 사진 ${nPh}장` : '<span class="muted">③ 활동 기록에 사진을 올리면 들어가요.</span>'}</td></tr>
+      </table>
     </div>
-    ${fld('활동 평가(종합)', area('report.summary', { rows: 5, ed, ph: '목표를 얼마나 이뤘는지, 숫자로 보이는 결과(참여 인원·횟수 등)와 달라진 점' }), { req: 1 })}
-    <div class="f"><span class="l">나이스 ‘활동내용’ (50자 이내) <em>*</em></span>
-      ${inp('report.neis', { ph: '예: 교내 분리배출 캠페인 및 학급 분리수거 모니터링', ed, attrs: 'maxlength="50"' })}
-      <small><span class="cnt ${n > 50 ? 'over' : ''}" id="neisCnt">${n}/50자</span> · 객관적인 활동 내용이나 제목만 간단히 씁니다. 소감·깨달음, 특정 기관명·상호명은 쓰지 않아요.</small>
-      <div id="neisWarn">${neisWarn(rp.neis)}</div>
-    </div>
-    <div class="f"><span class="l">보고서에 넣을 활동 사진</span>
-      ${allPhotos.length ? `<div class="photos">${allPhotos.map(({ ph, r }) => `
-        <div class="ph"><img data-photo="${esc(ph.id)}" alt="">
-          <div class="cap"><span class="mini">${esc(md(r.date))} ${esc(ph.caption || '')}</span>
-          ${sel('report.photoStage.' + ph.id, Object.values(STAGES), { ed, blank: '보고서에 넣지 않음' })}</div></div>`).join('')}</div>`
-        : '<div class="muted">③ 활동 기록에 사진을 올리면 여기서 고를 수 있어요.</div>'}
-    </div>
+    ${S.teacherView ? `<div class="f"><span class="l">지도교사 피드백(보고서에는 들어가지 않아요)</span>
+      <textarea id="tfb" rows="3" placeholder="지도교사 피드백">${esc(p.teacherFeedback || '')}</textarea>
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="pri" data-act="tfeedback">피드백 저장</button></div></div>`
+      : p.teacherFeedback ? `<div class="f"><span class="l">지도교사 피드백</span><div class="box">${nl(p.teacherFeedback)}</div></div>` : ''}
   </div>`;
-}
-function neisWarn(t) {
-  t = t || '';
-  const hit = NEIS_BAD.filter(w => t.includes(w));
-  return hit.length ? `<div class="note warn" style="margin-top:6px;padding:7px 12px">‘${hit.join('’, ‘')}’ 같은 소감 표현은 나이스 활동내용에 쓸 수 없어요.</div>` : '';
 }
 
 /* =================== 사진 =================== */
@@ -970,16 +941,8 @@ function checkReport(p) {
     (r.attendees || []).forEach(id => { const m = (p.members || []).find(x => x.id === id); if (m && !t((r.evals || {})[id])) w.push(['records', `${d}: ${m.name || '참여자'}의 한줄평가가 비어 있어요.`]); });
   });
   if (!recs.some(r => (r.photos || []).length)) w.push(['records', '사진 등 증빙 자료가 하나도 없어요. 결과 심의에 증빙 자료가 필요합니다.']);
-  const ev = p.evaluation || {};
-  if (!t(ev.good)) e.push(['evaluate', '잘된 점 / 아쉬운 점을 적어 주세요.']);
-  if (!t(ev.improve)) e.push(['evaluate', '향후 개선 방법을 적어 주세요.']);
-  if (!t(ev.change)) e.push(['evaluate', '활동을 통해 변화된 점을 적어 주세요.']);
-  const rp = p.report || {};
-  if (!t(rp.topic)) e.push(['report', '활동 주제를 적어 주세요.']);
-  if (!t(rp.summary)) e.push(['report', '활동 평가(종합)를 적어 주세요.']);
-  if (!t(rp.neis)) e.push(['report', '나이스 활동내용을 적어 주세요.']);
-  else if (rp.neis.length > 50) e.push(['report', '나이스 활동내용이 50자를 넘습니다.']);
-  if (NEIS_BAD.some(x => (rp.neis || '').includes(x))) w.push(['report', '나이스 활동내용에 소감 표현이 들어 있는 것 같아요.']);
+  if (!t((p.report || {}).summary)) e.push(['report', '활동평가를 적어 주세요.']);
+  if (!t((p.plan || {}).topic)) w.push(['plan', '① 계획서의 주제가 비어 있어 보고서 ‘활동주제’ 칸이 빕니다.']);
   return { e, w };
 }
 function issueList(list) {
@@ -1047,7 +1010,7 @@ function printPlan(p) {
     </table>
   </div>`;
 }
-function printReport(p) {
+function printRecords(p) {
   const d = reportFormBase(p);
   if (!d.pages.length) return '<div class="pg"><p>아직 활동 기록이 없습니다. ③ 활동 기록을 쓰면 차시마다 보고서가 한 장씩 만들어집니다.</p></div>';
   return d.pages.map(g => {
@@ -1098,7 +1061,7 @@ async function doPrint(kind) {
   await saveNow();
   const p = P();
   const pr = $('#print');
-  pr.innerHTML = kind === 'plan' ? printPlan(p) : printReport(p);
+  pr.innerHTML = kind === 'plan' ? printPlan(p) : kind === 'records' ? printRecords(p) : printReport(p);
   const imgs = [...pr.querySelectorAll('img[data-photo]')];
   if (imgs.length) toast('사진을 불러오는 중…', 30000);
   await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { } }));
@@ -1106,9 +1069,10 @@ async function doPrint(kind) {
   pr.classList.toggle('rep', kind !== 'plan');
   const margin = kind === 'plan' ? PLAN_MARGIN : REP_MARGIN;
   fitPages(pr, margin);
-  toast(kind === 'plan' ? '계획서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.' : '보고서 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.');
+  const what = { plan: '봉사활동 계획서', records: '차시별 활동기록', report: '봉사활동 보고서' }[kind];
+  toast(`${what} 인쇄 창을 엽니다. PDF로 저장할 수도 있어요.`);
   const old = document.title;
-  document.title = `${kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서'}_${p.plan.name || S.code}`;
+  document.title = `${what}_${p.plan.name || S.code}`;
   const ps = document.createElement('style');
   ps.textContent = `@media print{@page{size:A4;margin:${margin}mm}}`; document.head.appendChild(ps);
   window.print();
@@ -1167,13 +1131,106 @@ async function reportFormData(p) {
   return d;
 }
 
+/* 봉사활동 보고서(최종): 계획서 + 활동 기록 + 사진을 모으고, 학생은 활동평가만 새로 쓴다.
+   인쇄와 한글 파일이 같이 쓴다. 사진은 id만(한글 파일은 finalReportData에서 불러온다). */
+const ymd = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[1]}.${+m[2]}.${+m[3]}.` : ''; };
+function finalReportBase(p) {
+  const pl = p.plan || {};
+  const recs = (p.records || []).slice().sort((a, b) => (sessNo(p, a) || 99) - (sessNo(p, b) || 99) || String(a.date).localeCompare(String(b.date)));
+  const st = students(p);
+  const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
+  const s0 = dates[0] || pl.startDate, s1 = dates[dates.length - 1] || pl.endDate;
+  const uniq = a => [...new Set(a.map(x => String(x || '').trim()).filter(Boolean))];
+  const first = t => (String(t || '').split('\n').map(l => l.trim()).filter(Boolean)[0] || '');
+  const label = r => { const n = sessNo(p, r); return n ? `${n}차시` : md(r.date) || '계획 외'; };
+  return {
+    title: '학생주도 프로젝트 봉사활동 보고서',
+    topic: pl.topic || '', name: pl.name || '',
+    goal: String(pl.motive || '').split('\n').map(l => l.trim()).filter(Boolean),
+    period: s0 ? `${ymd(s0)} ~ ${ymd(s1 || s0)}` : '',
+    count: recs.length,
+    hours: coreRound(recs.reduce((a, r) => a + (+r.hours || 0), 0)),
+    places: uniq(recs.map(r => r.place)).join(', ') || uniq((pl.sessions || []).map(x => x.place)).join(', '),
+    people: `${p.type === '개인' ? '■ 개인  □ 모둠' : `□ 개인  ■ 모둠(${st.length}명)`}`,
+    rows: recs.map(r => {
+      const sess = (pl.sessions || []).find(x => x.id === r.sessionId);
+      return {
+        date: r.dateEnd && r.dateEnd !== r.date ? `${md(r.date)}~${md(r.dateEnd)}` : md(r.date),
+        content: first(r.content) || (sess ? sess.content : ''),
+        place: r.place || '',
+        people: `${(r.attendees || []).filter(id => st.some(m => m.id === id)).length || st.length}명`,
+        hours: r.hours ? `${r.hours}시간` : '',
+      };
+    }),
+    eval: String((p.report || {}).summary || '').split('\n').map(l => l.trim()).filter(Boolean),
+    photos: recs.flatMap(r => (r.photos || []).map(ph => ({ id: ph.id, caption: ph.caption || '', label: label(r) }))),
+  };
+}
+/* 사진은 한 줄에 두 장씩, 쪽마다 네 줄(8장)까지 */
+function finalPhotoPages(photos) {
+  const rows = [];
+  for (let i = 0; i < Math.max(photos.length, 1); i += 2) rows.push([photos[i] || null, photos[i + 1] || null]);
+  const pages = [];
+  for (let i = 0; i < rows.length; i += 4) pages.push(rows.slice(i, i + 4));
+  return pages;
+}
+function rowLabel(row) { return [...new Set(row.filter(Boolean).map(x => x.label))].join('\n'); }
+function printReport(p) {
+  const d = finalReportBase(p);
+  const lines = a => a.map(esc).join('<br>');
+  const page1 = `
+  <div class="pg">
+    <div class="rhead">${esc(d.title)}</div>
+    <table class="pt rform rfin">
+      <colgroup><col style="width:16%"><col style="width:13%"><col style="width:33%"><col style="width:15%"><col style="width:12%"><col style="width:11%"></colgroup>
+      <tr><th>활동주제</th><td colspan="5" class="c">${esc(d.topic)}</td></tr>
+      <tr><th>프로젝트명<br>(봉사활동명)</th><td colspan="5" class="c">${esc(d.name)}</td></tr>
+      <tr><th>활동목표</th><td colspan="5">${d.goal.map(l => '• ' + esc(l)).join('<br>')}</td></tr>
+      <tr><th>활동기간</th><td colspan="2" class="c">${esc(d.period)}</td><th>활동횟수</th><td colspan="2" class="c">${d.count}회</td></tr>
+      <tr><th>봉사장소</th><td colspan="5" class="c">${esc(d.places)}</td></tr>
+      <tr><th>봉사인원</th><td colspan="5" class="c">${esc(d.people)}</td></tr>
+      <tr><th rowspan="${d.rows.length + 2}">세부<br>활동내용</th>
+        <th class="sub">활동일정<br>(월/일)</th><th class="sub">활동 내용</th><th class="sub">활동 장소</th><th class="sub">활동인원<br>(실인원)</th><th class="sub">활동시간</th></tr>
+      ${d.rows.map(r => `<tr><td class="c">${esc(r.date)}</td><td class="c">${esc(r.content)}</td><td class="c">${esc(r.place)}</td><td class="c">${esc(r.people)}</td><td class="c">${esc(r.hours)}</td></tr>`).join('')}
+      <tr><td colspan="4" class="c"><b>합계</b></td><td class="c"><b>${d.hours}시간</b></td></tr>
+      <tr class="rev"><th>활동평가</th><td colspan="5">${lines(d.eval)}</td></tr>
+    </table>
+  </div>`;
+  const pages2 = finalPhotoPages(d.photos).map((rows, pi) => `
+  <div class="pg">
+    <table class="pt rform rphoto">
+      <colgroup><col style="width:16%"><col style="width:42%"><col style="width:42%"></colgroup>
+      <tr><td colspan="3" class="rtitle">활동사진${pi ? ` (${pi + 1})` : ''}</td></tr>
+      ${rows.map(row => `
+      <tr class="phr"><th>${esc(rowLabel(row)).replace(/\n/g, '<br>')}</th>${row.map(ph => `<td class="c rph">${ph ? `<img data-photo="${esc(ph.id)}" alt="">` : ''}</td>`).join('')}</tr>
+      <tr><th>사진설명</th>${row.map(ph => `<td class="c">${ph ? esc(ph.caption) : ''}</td>`).join('')}</tr>`).join('')}
+    </table>
+  </div>`).join('');
+  return page1 + pages2;
+}
+async function finalReportData(p) {
+  const d = finalReportBase(p);
+  const photos = [];
+  for (const ph of d.photos) {
+    try {
+      const src = await getPhoto(ph.id);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+      photos.push({ ...ph, src, w: im.naturalWidth, h: im.naturalHeight });
+    } catch (e) { }
+  }
+  d.photos = photos;
+  d.photoPages = finalPhotoPages(photos).map(rows => rows.map(row => ({ label: rowLabel(row), items: row })));
+  return d;
+}
+
 async function doHwpx(kind) {
   if (!window.htmlToHwpx) { toast('한글 파일 기능을 불러오지 못했어요. 새로고침해 주세요.'); return; }
   const p = P();
-  if (kind === 'report') {
-    toast('보고서를 만드는 중…', 30000);
-    const blob = reportFormHwpx(await reportFormData(p));
-    const fname = `봉사활동 운영 보고서_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
+  if (kind === 'records' || kind === 'report') {
+    toast('한글 파일을 만드는 중…', 30000);
+    const blob = kind === 'records' ? reportFormHwpx(await reportFormData(p)) : finalReportHwpx(await finalReportData(p));
+    const what = kind === 'records' ? '차시별 활동기록' : '봉사활동 보고서';
+    const fname = `${what}_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
@@ -1183,7 +1240,7 @@ async function doHwpx(kind) {
   }
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:-10000px;top:0;width:180mm';
-  box.innerHTML = kind === 'plan' ? printPlan(p) : printReport(p);
+  box.innerHTML = printPlan(p);
   document.body.appendChild(box);
   try {
     const imgs = [...box.querySelectorAll('img[data-photo]')];
