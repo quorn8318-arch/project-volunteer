@@ -503,12 +503,18 @@ function vStatus() {
     <div class="steps">${steps.map((t, i) => `<div class="s ${i < idx ? 'done' : i === idx ? 'now' : ''}">${i < idx ? '✓ ' : ''}${t}</div>`).join('')}</div>
     ${S.teacherView ? vTeacherPanel() : msg}
     <div class="row">${acts}<span class="sp"></span>
-      <button data-act="print" data-kind="plan">계획서 인쇄·PDF</button>
+      ${IS_TEACHER ? `<div class="outwrap"><div class="outbtns">
+        <span class="ol">인쇄·PDF</span>
+        <button class="sm" data-act="print" data-kind="plan">계획서</button>
+        <button class="sm" data-act="print" data-kind="records">차시별 활동기록</button>
+        <button class="sm" data-act="print" data-kind="report">보고서</button></div>
+        <div class="outbtns"><span class="ol">한글 파일</span>
+        <button class="sm" data-act="hwpx" data-kind="plan">계획서</button>
+        <button class="sm" data-act="hwpx" data-kind="records">차시별 활동기록</button>
+        <button class="sm" data-act="hwpx" data-kind="report">보고서</button></div></div>`
+      : `<button data-act="print" data-kind="plan">계획서 인쇄·PDF</button>
       <button data-act="print" data-kind="records">차시별 활동기록 인쇄·PDF</button>
-      <button data-act="print" data-kind="report">보고서 인쇄·PDF</button>
-      ${IS_TEACHER ? `<button data-act="hwpx" data-kind="plan">계획서 한글 파일</button>
-      <button data-act="hwpx" data-kind="records">차시별 활동기록 한글 파일</button>
-      <button data-act="hwpx" data-kind="report">보고서 한글 파일</button>` : ''}
+      <button data-act="print" data-kind="report">보고서 인쇄·PDF</button>`}
     </div>
   </div>`;
 }

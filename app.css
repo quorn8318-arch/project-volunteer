@@ -225,3 +225,7 @@ table.pt.rform th,table.pt.rform td{border:.2mm solid #6FBA2C}
 table.pt.rform tr>:first-child{border-left:0}
 table.pt.rform tr>:last-child{border-right:0}
 table.pt.rform tr.in>:first-child{border-left:.2mm solid #6FBA2C}
+.outbtns{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;white-space:nowrap}
+.outbtns .ol{font-size:13px;font-weight:700;color:var(--muted,#666)}
+.outbtns button.sm{padding:4px 8px;font-size:13px}
+.outwrap{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:flex-end}
