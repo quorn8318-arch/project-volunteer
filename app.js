@@ -505,6 +505,8 @@ function vStatus() {
     <div class="row">${acts}<span class="sp"></span>
       <button data-act="print" data-kind="plan">계획서 인쇄·PDF</button>
       <button data-act="print" data-kind="report">보고서 인쇄·PDF</button>
+      ${IS_TEACHER ? `<button data-act="hwpx" data-kind="plan">계획서 한글 파일</button>
+      <button data-act="hwpx" data-kind="report">보고서 한글 파일</button>` : ''}
     </div>
   </div>`;
 }
@@ -1141,6 +1143,30 @@ async function doPrint(kind) {
   document.title = old;
 }
 
+/* 선생님 화면: 계획서·보고서를 한글 파일(.hwpx)로 내려받기 — 결재 올리기 전에 고칠 수 있게 */
+async function doHwpx(kind) {
+  if (!window.htmlToHwpx) { toast('한글 파일 기능을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+  const p = P();
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:190mm';
+  box.innerHTML = kind === 'plan' ? printPlan(p) : printReport(p);
+  document.body.appendChild(box);
+  try {
+    const imgs = [...box.querySelectorAll('img[data-photo]')];
+    if (imgs.length) toast('사진을 불러오는 중…', 30000);
+    await Promise.all(imgs.map(async img => { try { img.src = await getPhoto(img.dataset.photo); } catch (e) { img.remove(); } }));
+    await Promise.all(imgs.map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; })));
+    const what = kind === 'plan' ? '봉사활동 계획서' : '봉사활동 보고서';
+    const blob = htmlToHwpx(box, `${what} - ${p.plan.name || S.code}`);
+    const fname = `${what}_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(`${fname} 파일을 내려받았어요. 한글에서 열어 고칠 수 있어요.`);
+  } finally { box.remove(); }
+}
+
 /* 차시 수를 고르면 칸을 늘리거나 줄인다. 내용이 있는 칸을 지울 때는 묻는다. */
 async function setSessionCount(n) {
   const pl = P().plan, ss = pl.sessions;
@@ -1308,6 +1334,7 @@ async function onClick(e) {
       const r = await sapi('unsubmit'); S.project = r.project; render();
     });
     case 'print': return busy(el, () => doPrint(el.dataset.kind));
+    case 'hwpx': return busy(el, () => doHwpx(el.dataset.kind));
     case 'reloadProject': return busy(el, async () => {
       if (!(await saveNow())) return;
       const r = await sapi('load'); S.project = r.project; S.dirty = false; render();

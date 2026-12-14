@@ -1,0 +1,222 @@
+/* 인쇄용 화면(printPlan·printReport가 만든 HTML)을 한글 파일(HWPX)로 바꾼다.
+   서식(글꼴·테두리)은 hwpx-tpl.js(선생님 양식에서 뽑은 것)를 쓴다. 선생님 화면에서만 불러온다. */
+(function () {
+  const T = () => window.HWPX_TPL;
+  const MM = 283.465;                       // 1mm = 283.465 HWPUNIT
+  const PAGE_W = 59528 - 4252 * 2;          // A4 폭 - 좌우 여백 15mm
+  const TBL_W = PAGE_W - 200;
+  // 글자 모양(charPr) · 문단 모양(paraPr) 번호: hwpx-tpl.js의 header.xml 기준
+  const C = { cell: 20, cellB: 21, body: 22, h1: 23, h2: 24, topic: 25 };
+  const P = { right: 29, h1: 30, body: 31, cellL: 32, cellC: 33 };
+  const BF = { cell: 28, head: 29, none: 1 };
+
+  const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let uid = 1000;
+  const id = () => String(++uid);
+
+  function para(text, pp, cp, opt = {}) {
+    const t = text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`;
+    return `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="${opt.br ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${opt.pre || ''}${t}</hp:run></hp:p>`;
+  }
+  const objPara = (inner, pp, opt = {}) =>
+    `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="${opt.br ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${C.body}">${inner}<hp:t/></hp:run></hp:p>`;
+
+  /* 칸 안 글을 줄 단위로: <br>과 줄바꿈 문자를 나눈다 */
+  function lines(el) {
+    let s = '';
+    (function walk(n) {
+      n.childNodes.forEach(c => {
+        if (c.nodeType === 3) s += c.nodeValue;
+        else if (c.nodeName === 'BR') s += '\n';
+        else if (c.nodeName === 'IMG') s += '';
+        else walk(c);
+      });
+    })(el);
+    s = s.replace(/\r/g, '');
+    if (!el.classList.contains('pre')) s = s.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n');
+    return s.replace(/^\n+|\n+$/g, '').split('\n');
+  }
+
+  /* 표: colgroup 비율로 칸 너비를 정하고, rowspan·colspan을 격자에 맞춰 HWPX 표로 */
+  function table(tb, ctx, opt = {}) {
+    const rows = [...tb.rows];
+    const cols = [...tb.querySelectorAll('colgroup col')];
+    let n = cols.length;
+    const grid = [];                          // grid[r][c] = 차지한 칸
+    const cells = [];
+    rows.forEach((tr, r) => {
+      grid[r] = grid[r] || [];
+      let c = 0;
+      [...tr.cells].forEach(td => {
+        while (grid[r][c]) c++;
+        const cs = td.colSpan || 1, rs = td.rowSpan || 1;
+        for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) { (grid[r + i] = grid[r + i] || [])[c + j] = 1; }
+        cells.push({ td, r, c, cs, rs });
+        c += cs;
+      });
+      n = Math.max(n, c);
+    });
+    const rowCnt = rows.length;
+    const totalW = opt.width || TBL_W;
+    // 열 너비
+    let w = new Array(n).fill(0), fixed = 0, free = 0;
+    for (let i = 0; i < n; i++) {
+      const st = cols[i] ? cols[i].getAttribute('style') || '' : '';
+      const m = st.match(/width:\s*([\d.]+)(%|mm)/);
+      if (m) { w[i] = m[2] === '%' ? totalW * m[1] / 100 : m[1] * MM; fixed += w[i]; } else free++;
+    }
+    if (opt.colW) w = opt.colW.slice(0, n), fixed = w.reduce((a, b) => a + b, 0), free = 0;
+    const rest = Math.max(0, totalW - fixed);
+    w = w.map(v => Math.round(v || rest / Math.max(1, free)));
+    const rowH = r => opt.rowH ? opt.rowH(r) : 1300;
+    const byRow = [];
+    cells.forEach(cl => {
+      const td = cl.td, isTh = td.tagName === 'TH';
+      const cw = w.slice(cl.c, cl.c + cl.cs).reduce((a, b) => a + b, 0);
+      const hm = (td.getAttribute('style') || '').match(/height:\s*([\d.]+)mm/);
+      let ch = 0; for (let i = 0; i < cl.rs; i++) ch += rowH(cl.r + i);
+      if (hm) ch = Math.max(ch, Math.round(hm[1] * MM));
+      const center = isTh || td.classList.contains('c');
+      const pp = center ? P.cellC : P.cellL, cp = isTh ? C.cellB : C.cell;
+      let body;
+      const imgs = [...td.querySelectorAll('img')];
+      if (imgs.length) body = imgs.map(im => picPara(im, cw - 400, ctx)).join('') + lines(td).map(l => para(l, P.cellC, C.cell)).join('');
+      else body = lines(td).map(l => para(l, pp, cp)).join('') || para('', pp, cp);
+      const bf = opt.noBorder ? BF.none : isTh ? BF.head : BF.cell;
+      (byRow[cl.r] = byRow[cl.r] || []).push(
+        `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="${opt.vTop ? 'TOP' : 'CENTER'}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${body}</hp:subList><hp:cellAddr colAddr="${cl.c}" rowAddr="${cl.r}"/><hp:cellSpan colSpan="${cl.cs}" rowSpan="${cl.rs}"/><hp:cellSz width="${cw}" height="${ch}"/><hp:cellMargin left="200" right="200" top="120" bottom="120"/></hp:tc>`);
+    });
+    let H = 0; for (let r = 0; r < rowCnt; r++) H += rowH(r);
+    const W = w.reduce((a, b) => a + b, 0);
+    const trs = [];
+    for (let r = 0; r < rowCnt; r++) trs.push(`<hp:tr>${(byRow[r] || []).join('')}</hp:tr>`);
+    return `<hp:tbl id="${id()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rowCnt}" colCnt="${n}" cellSpacing="0" borderFillIDRef="${opt.noBorder ? BF.none : BF.cell}" noAdjust="0"><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="200" right="200" top="120" bottom="120"/>${trs.join('')}</hp:tbl>`;
+  }
+
+  /* 그림: data URL 사진을 BinData로 넣고 가로 maxW 안에 비율대로 */
+  function picPara(im, maxW, ctx) {
+    const pic = pictureXml(im, maxW, ctx);
+    return pic ? objPara(pic, P.cellC) : '';
+  }
+  function pictureXml(im, maxW, ctx) {
+    const src = im.getAttribute('src') || '';
+    const m = src.match(/^data:image\/(jpe?g|png|gif|bmp);base64,(.+)$/i);
+    if (!m) return '';
+    const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+    const k = ctx.images.length + 1, ref = 'image' + k;
+    ctx.images.push({ name: `BinData/${ref}.${ext}`, ref, ext, b64: m[2] });
+    const nw = im.naturalWidth || 400, nh = im.naturalHeight || 300;
+    let W = Math.round(maxW), H = Math.round(maxW * nh / nw);
+    const maxH = ctx.maxPicH || Math.round(70 * MM);
+    if (H > maxH) { H = maxH; W = Math.round(maxH * nw / nh); }
+    return `<hp:pic id="${id()}" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${id()}" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${W}" height="${H}"/><hp:curSz width="0" height="0"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="0" centerY="0" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hc:img binaryItemIDRef="${ref}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${W}" y="0"/><hc:pt2 x="${W}" y="${H}"/><hc:pt3 x="0" y="${H}"/></hp:imgRect><hp:imgClip left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="0" dimheight="0"/><hp:effects/><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>활동 사진</hp:shapeComment></hp:pic>`;
+  }
+
+  /* 사진 묶음(.pphotos): 테두리 없는 2열 표에 사진과 설명 */
+  function photoGrid(el, ctx) {
+    const figs = [...el.querySelectorAll('figure')];
+    if (!figs.length) return '';
+    const doc = el.ownerDocument, tb = doc.createElement('table');
+    for (let i = 0; i < figs.length; i += 2) {
+      const tr = tb.insertRow();
+      [figs[i], figs[i + 1]].forEach(f => {
+        const td = tr.insertCell(); td.className = 'c';
+        if (f) { const im = f.querySelector('img'); if (im) td.appendChild(im.cloneNode()); const cap = f.querySelector('figcaption'); td.appendChild(doc.createTextNode(cap ? cap.textContent : '')); }
+      });
+    }
+    const half = Math.round(TBL_W / 2);
+    ctx.maxPicH = Math.round(62 * MM);
+    return objPara(table(tb, ctx, { noBorder: 1, colW: [half, half], rowH: () => 1000 }), P.cellC);
+  }
+
+  /* .pg 한 장을 문단 목록으로 */
+  function page(pg, ctx, first) {
+    const out = [];
+    const push = s => out.push(s);
+    [...pg.children].forEach(el => {
+      const cls = el.classList;
+      if (cls.contains('ptopic')) push(para(el.textContent.trim(), P.body, C.topic));
+      else if (el.tagName === 'TABLE' && cls.contains('sign')) {
+        const w = [Math.round(9 * MM)].concat([1, 2, 3, 4].map(() => Math.round(19 * MM)));
+        push(objPara(table(el, ctx, { width: w.reduce((a, b) => a + b, 0), colW: w, rowH: r => r ? Math.round(13 * MM) : 1300 }), P.right));
+      }
+      else if (el.tagName === 'H1') push(para(el.textContent.trim(), P.h1, C.h1));
+      else if (cls.contains('sub')) push(para(el.textContent.trim(), P.h1, C.h2));
+      else if (el.tagName === 'H2') push(para(el.textContent.trim(), P.body, C.h2));
+      else if (el.tagName === 'TABLE') { push(objPara(table(el, ctx), P.body)); }
+      else if (cls.contains('submit')) {
+        [...el.children].forEach(c => {
+          const t = c.textContent.trim();
+          if (c.classList.contains('who')) push(para(t, P.right, C.body));
+          else if (c.classList.contains('to')) push(para(t, P.h1, C.h1));
+          else push(para(t, P.h1, C.body));
+        });
+      }
+      else if (cls.contains('blk')) out.push(...page(el, ctx, true));
+      else if (cls.contains('pphotos')) push(photoGrid(el, ctx));
+      else if (el.textContent.trim()) push(para(el.textContent.trim(), P.body, C.body));
+    });
+    if (!first && out.length) out[0] = out[0].replace('pageBreak="0"', 'pageBreak="1"');
+    return out;
+  }
+
+  /* ZIP(압축 안 함) */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let off = 0;
+    files.forEach(f => {
+      const name = enc.encode(f.name), data = f.bytes, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/hwp+zip' });
+  }
+  const b64bytes = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+
+  /* root: 인쇄용 HTML이 들어 있는 요소. title: 문서 제목 */
+  window.htmlToHwpx = function (root, title) {
+    const t = T(); if (!t) throw new Error('한글 서식 파일을 불러오지 못했습니다.');
+    uid = 1000;
+    const ctx = { images: [] };
+    const paras = [];
+    [...root.querySelectorAll(':scope > .pg')].forEach((pg, i) => paras.push(...page(pg, ctx, i === 0)));
+    if (!paras.length) paras.push(para('', P.body, C.body));
+    // 첫 문단에 쪽 설정(secPr)을 넣는다
+    paras[0] = paras[0].replace(/(<hp:run charPrIDRef="\d+">)/, `$1${t.secpr}`);
+    const section = t.secOpen + paras.join('') + '</hs:sec>';
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const hpf = t.hpfOpen + `<opf:metadata><opf:title>${x(title)}</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">프로젝트 봉사</opf:meta><opf:meta name="CreatedDate" content="text">${now}</opf:meta><opf:meta name="ModifiedDate" content="text">${now}</opf:meta></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>`
+      + ctx.images.map(im => `<opf:item id="${im.ref}" href="${im.name}" media-type="image/${im.ext}" isEmbeded="1"/>`).join('')
+      + `<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`;
+    const enc = new TextEncoder(), s = v => enc.encode(v);
+    const files = [
+      { name: 'mimetype', bytes: s('application/hwp+zip') },
+      { name: 'version.xml', bytes: s(t.version) },
+      { name: 'Contents/header.xml', bytes: s(t.header) },
+      ...ctx.images.map(im => ({ name: im.name, bytes: b64bytes(im.b64) })),
+      { name: 'Contents/section0.xml', bytes: s(section) },
+      { name: 'Preview/PrvText.txt', bytes: s(title) },
+      { name: 'settings.xml', bytes: s(t.settings) },
+      { name: 'META-INF/container.rdf', bytes: s(t.rdf) },
+      { name: 'Contents/content.hpf', bytes: s(hpf) },
+      { name: 'META-INF/container.xml', bytes: s(t.container) },
+      { name: 'META-INF/manifest.xml', bytes: s(t.manifest) },
+    ];
+    return zip(files);
+  };
+})();
