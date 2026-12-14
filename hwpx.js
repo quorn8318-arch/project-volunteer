@@ -224,10 +224,17 @@
     // 양식의 서식 번호(운영보고서-차시-양식.hwpx header.xml 기준)
     const BFt = 7, BFlab = 8, BFv = 5;
     const Ctitle = R.titleChar || 17, Clab = 7, Clab9 = 19, Cv = 11, Cc = 18;
-    const label = 7565, sub = [6719, 6718, 6719, 6718, 6719, 6718];
+    const label = 6700, sub = [5970, 5970, 5970, 5970, 5970, 5970];   // 표 너비 약 150mm
     const W = [label, ...sub];
     const P = (text, pp, cp) => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`}</hp:run></hp:p>`;
     const titles = (d.pages || []).map(g => g.title);
+    // 글이 길면 한글이 칸을 늘리므로, 쪽 가운데 맞춤 계산에 쓸 높이를 어림한다(9pt 한 줄 ≈ 4.2mm)
+    const textH = (lines, widthHU) => {
+      const per = Math.max(10, Math.floor((widthHU - 1020) / MM / 3.4));
+      const n = lines.reduce((a, l) => a + Math.max(1, Math.ceil(String(l).length / per)), 0);
+      return Math.round(n * 4.6 * MM + 400);
+    };
+    const estH = [];
     const tables = (d.pages || []).map(g => {
       const rows = [], heights = []; let r = 0;
       const cell = (c, cs, h, bf, body, va = 'CENTER') => {
@@ -245,8 +252,16 @@
       row(12000, lab('활동 내용', 12000), val((g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? [P('', 27, Cc), P(l, 27, Cc)] : [P(l, 27, Cc)]).join(''), 12000, 'TOP'));
       const ph = g.photos || [];
       let k = 0;
+      // 쪽(본문 232mm)을 넘지 않게: 글 칸이 길면 사진 높이를 줄인다
+      const valW0 = sub.reduce((a, b) => a + b, 0);
+      const cl0 = (g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? ['', l] : [l]);
+      const fixedH = 2505 + 2739 + 2697 + 2697 + Math.max(12000, textH(cl0, valW0)) + Math.max(8000, textH(g.evals, valW0));
+      const pr0 = window.photoRows(ph.length);
+      const roomForPics = 232 * MM - 22 * MM - fixedH - pr0.length * (600 + 2519);
+      const wantPics = pr0.reduce((a, n) => a + (n === 1 ? 60 : n === 2 ? 50 : 38) * MM, 0);
+      const picScale = Math.max(0.45, Math.min(1, roomForPics / wantPics));
       window.photoRows(ph.length).forEach(n => {
-        const cs = 6 / n, maxH = Math.round((n === 1 ? 60 : n === 2 ? 50 : 38) * MM);
+        const cs = 6 / n, maxH = Math.round((n === 1 ? 60 : n === 2 ? 50 : 38) * MM * picScale);
         const items = [];
         let rowH = 0;
         for (let j = 0; j < n; j++) {
@@ -261,7 +276,7 @@
             pw = cw; pH = Math.round(cw * (p.h || 3) / (p.w || 4));
             if (pH > maxH) { pH = maxH; pw = Math.round(maxH * (p.w || 4) / (p.h || 3)); }
           }
-          rowH = Math.max(rowH, (pH || Math.round(45 * MM)) + 600);
+          rowH = Math.max(rowH, (pH || Math.round(45 * MM * picScale)) + 600);
           items.push({ j, p, ref, pw, pH });
         }
         row(rowH, lab('활동 사진', rowH), ...items.map(({ j, ref, pw, pH }) => cell(1 + j * cs, cs, rowH, BFv,
@@ -270,14 +285,25 @@
       });
       row(8000, lab('한줄평가\n(잘된 점/\n아쉬운 점)', 8000, Clab9), val((g.evals.length ? g.evals : ['']).map(l => P(l, 11, Cc)).join(''), 8000, 'TOP'));
       const H = heights.reduce((a, b) => a + b, 0), TW = W.reduce((a, b) => a + b, 0);
+      const valW = sub.reduce((a, b) => a + b, 0);
+      const cl = (g.lines.length ? g.lines : ['']).flatMap((l, i) => i ? ['', l] : [l]);
+      estH.push(H + Math.max(0, textH(cl, valW) - 12000) + Math.max(0, textH(g.evals, valW) - 8000));
       return `<hp:tbl id="${id()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="7" cellSpacing="0" borderFillIDRef="6" noAdjust="0"><hp:sz width="${TW}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>${rows.map(x => `<hp:tr>${x}</hp:tr>`).join('')}</hp:tbl>`;
     });
     if (!tables.length) tables.push('');
     // 쪽마다: 제목(표 밖, 가운데 굵게) → 빈 줄 → 표
+    // 쪽 본문 높이(A4 297mm - 위 20 - 아래 15 - 머리말 15 - 꼬리말 15 = 232mm)에서 남는 만큼의 절반을 빈 줄로 위에 둔다
+    const bodyH = 232 * MM, titleH = 13 * MM, lineH = 4.6 * MM;
+    const spacer = i => {
+      const n = Math.max(0, Math.floor(((bodyH - titleH - (estH[i] || 0)) / 2) * 0.85 / lineH));
+      return Array.from({ length: n }, () => `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}"><hp:t/></hp:run></hp:p>`).join('');
+    };
     const paras = tables.map((tb, i) =>
-      `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}">${i ? '' : R.secpr}<hp:t>${x(titles[i] || '')}</hp:t></hp:run></hp:p>`
+      `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="${i ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cc}">${i ? '' : R.secpr}<hp:t/></hp:run></hp:p>`
+      + spacer(i)
+      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Ctitle}"><hp:t>${x(titles[i] || '')}</hp:t></hp:run></hp:p>`
       + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}"><hp:t/></hp:run></hp:p>`
-      + `<hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb}<hp:t/></hp:run></hp:p>`);
+      + `<hp:p id="0" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cv}">${tb}<hp:t/></hp:run></hp:p>`);
     const section = R.secOpen + paras.join('') + '</hs:sec>';
     return pack(t, R.header, section, '학생주도 프로젝트 봉사활동 운영 보고서 - ' + ((d.pages[0] || {}).name || ''), images);
   };
