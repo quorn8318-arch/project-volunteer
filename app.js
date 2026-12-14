@@ -1322,6 +1322,7 @@ function finalReportBase(p) {
     }),
     eval: String((p.report || {}).summary || '').split('\n').map(l => l.trim()).filter(Boolean),
     photos: recs.flatMap(r => (r.photos || []).map(ph => ({ id: ph.id, caption: ph.caption || '', label: label(r) }))),
+    files: recs.flatMap(r => (r.files || []).map(fl => `${fl.name} (${label(r)}, ${fsize(fl.size)})`)).map((x, k) => `${k + 1}. ${x}`),
   };
 }
 /* 사진은 한 줄에 두 장씩, 쪽마다 네 줄(8장)까지 */
@@ -1354,6 +1355,7 @@ function printReport(p) {
       ${d.rows.map(r => `<tr class="in"><td class="c">${esc(r.date)}</td><td class="c">${esc(r.content)}</td><td class="c">${esc(r.place)}</td><td class="c">${esc(r.people)}</td><td class="c">${esc(r.hours)}</td></tr>`).join('')}
       <tr class="in"><td colspan="4" class="c"><b>합계</b></td><td class="c"><b>${d.hours}시간</b></td></tr>
       <tr class="rev"><th>활동평가</th><td colspan="5">${lines(d.eval)}</td></tr>
+      <tr><th>첨부 파일</th><td colspan="5">${d.files.length ? lines(d.files) : '없음'}</td></tr>
     </table>
   </div>`;
   const pages2 = finalPhotoPages(d.photos).map((rows, pi) => `

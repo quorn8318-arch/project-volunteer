@@ -348,6 +348,8 @@
     d.rows.forEach(r => rows1.push({ h: Math.max(2300, textH([r.content], W1[2])), cells: [1, 2, 3, 4, 5].map((c, k) => val(c, P([r.date, r.content, r.place, r.people, r.hours][k], 23, Cc))) }));
     rows1.push({ h: 2300, cells: [val(1, P('합계', 20, Clab), { cs: 4 }), val(5, P(`${d.hours}시간`, 20, Clab))] });
     rows1.push({ h: Math.max(10000, textH(d.eval, full)), cells: [lab(0, '활동평가'), val(1, Ps(d.eval, 27, Cv), { cs: 5, va: 'TOP' })] });
+    const fl = (d.files && d.files.length) ? d.files : ['없음'];
+    rows1.push({ h: Math.max(2400, textH(fl, full)), cells: [lab(0, '첨부 파일'), val(1, Ps(fl, 27, Cv), { cs: 5 })] });
     const t1 = table(W1, rows1);
 
     // 사진 쪽
