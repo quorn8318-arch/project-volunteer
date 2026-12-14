@@ -1039,8 +1039,8 @@ function printRecords(p) {
   }).join('');
 }
 /* 쪽 여백(mm) [위, 오른쪽, 아래, 왼쪽]. 각 장이 A4 한 장을 넘으면 넘는 만큼 줄여서 무조건 한 장에 들어가게 한다.
-   보고서(차시별 활동기록·최종 보고서)는 한글 양식과 같게: 위 20mm + 머리말 15mm, 좌우 20mm, 아래 15mm + 꼬리말 15mm */
-const REP_MARGIN = [35, 20, 30, 20];
+   보고서(차시별 활동기록·최종 보고서)는 한글 양식과 같게: 위 15mm + 머리말 15mm, 좌우 20mm, 아래 15mm + 꼬리말 15mm */
+const REP_MARGIN = [30, 20, 30, 20];
 const PLAN_MARGIN = [10, 10, 10, 10];
 const mg = m => Array.isArray(m) ? m : [m, m, m, m];
 const marginCss = m => mg(m).map(v => v + 'mm').join(' ');
@@ -1192,8 +1192,8 @@ function printReport(p) {
       <tr><th>봉사인원</th><td colspan="5" class="c">${esc(d.people)}</td></tr>
       <tr><th rowspan="${d.rows.length + 2}">세부<br>활동내용</th>
         <th class="sub">활동일정<br>(월/일)</th><th class="sub">활동 내용</th><th class="sub">활동 장소</th><th class="sub">활동인원<br>(실인원)</th><th class="sub">활동시간</th></tr>
-      ${d.rows.map(r => `<tr><td class="c">${esc(r.date)}</td><td class="c">${esc(r.content)}</td><td class="c">${esc(r.place)}</td><td class="c">${esc(r.people)}</td><td class="c">${esc(r.hours)}</td></tr>`).join('')}
-      <tr><td colspan="4" class="c"><b>합계</b></td><td class="c"><b>${d.hours}시간</b></td></tr>
+      ${d.rows.map(r => `<tr class="in"><td class="c">${esc(r.date)}</td><td class="c">${esc(r.content)}</td><td class="c">${esc(r.place)}</td><td class="c">${esc(r.people)}</td><td class="c">${esc(r.hours)}</td></tr>`).join('')}
+      <tr class="in"><td colspan="4" class="c"><b>합계</b></td><td class="c"><b>${d.hours}시간</b></td></tr>
       <tr class="rev"><th>활동평가</th><td colspan="5">${lines(d.eval)}</td></tr>
     </table>
   </div>`;

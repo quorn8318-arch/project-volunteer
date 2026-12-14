@@ -219,3 +219,9 @@ table.sesslist td{vertical-align:middle} table.sesslist td.c{text-align:center} 
 .rphoto td.rtitle{font-size:12pt;font-weight:700;padding:1.5mm 0}
 .rphoto td.rph{height:58mm;vertical-align:middle;padding:1mm}
 .rphoto td.rph img{max-height:56mm;max-width:100%}
+/* 보고서 표: 한글 양식처럼 초록 선, 표 바깥 좌우 선 없음 */
+table.pt.rform{border:0}
+table.pt.rform th,table.pt.rform td{border:.2mm solid #6FBA2C}
+table.pt.rform tr>:first-child{border-left:0}
+table.pt.rform tr>:last-child{border-right:0}
+table.pt.rform tr.in>:first-child{border-left:.2mm solid #6FBA2C}
