@@ -1144,9 +1144,54 @@ async function doPrint(kind) {
 }
 
 /* 선생님 화면: 계획서·보고서를 한글 파일(.hwpx)로 내려받기 — 결재 올리기 전에 고칠 수 있게 */
+/* 운영 보고서 양식에 넣을 내용 */
+async function reportFormData(p) {
+  const pl = p.plan, rp = p.report || {}, ev = p.evaluation || {};
+  const recs = (p.records || []).slice().sort((a, b) => (sessNo(p, a) || 99) - (sessNo(p, b) || 99) || String(a.date).localeCompare(String(b.date)));
+  const dates = recs.flatMap(r => [r.date, r.dateEnd]).filter(Boolean).sort();
+  const total = coreRound(recs.reduce((s, r) => s + (+r.hours || 0), 0));
+  const clean = t => String(t || '').split('\n').map(l => l.replace(/^\s*[•·\-*○]\s*/, '').trim()).filter(Boolean);
+  const wd = d => { const x = parseD(d); return x ? `(${WD[x.getDay()]})` : ''; };
+  // 사진: 보고서에 고른 사진(⑤), 고른 게 없으면 활동 기록의 모든 사진
+  const all = recs.flatMap(r => r.photos || []);
+  const chosen = all.filter(ph => (rp.photoStage || {})[ph.id]);
+  const list = chosen.length ? chosen : all;
+  const photos = [];
+  for (const ph of list) {
+    try {
+      const src = await getPhoto(ph.id);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+      photos.push({ src, w: im.naturalWidth, h: im.naturalHeight, caption: ph.caption || '' });
+    } catch (e) { }
+  }
+  return {
+    title: '학생주도 프로젝트 봉사활동 운영 보고서',
+    name: pl.name || '',
+    members: students(p).map(m => `${m.sid} ${m.name}${m.leader ? '(대표)' : ''}`).join(', '),
+    period: dates.length ? `${korDate(dates[0])}～ ${korDate(dates[dates.length - 1])} ( ${dayCount(dates[0], dates[dates.length - 1])} )일간,  총 ( ${total} )시간` : `총 ( ${total} )시간`,
+    records: recs.map(r => ({
+      head: `○ ${korDate(r.date)}${wd(r.date)}${r.dateEnd ? ' ~ ' + korDate(r.dateEnd) : ''}${r.start && r.end ? `  ${r.start}~${r.end}` : ''}${r.hours ? ` (${r.hours}시간)` : ''}`,
+      place: r.place || '', lines: clean(r.content) })),
+    photos,
+    result: clean(rp.summary),
+    feel: [...clean(ev.good), ...clean(ev.change)],
+  };
+}
+
 async function doHwpx(kind) {
   if (!window.htmlToHwpx) { toast('한글 파일 기능을 불러오지 못했어요. 새로고침해 주세요.'); return; }
   const p = P();
+  if (kind === 'report') {
+    toast('보고서를 만드는 중…', 30000);
+    const blob = reportFormHwpx(await reportFormData(p));
+    const fname = `봉사활동 운영 보고서_${(p.plan.name || S.code).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40)}.hwpx`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(`${fname} 파일을 내려받았어요. 한글에서 열어 고칠 수 있어요.`);
+    return;
+  }
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:-10000px;top:0;width:190mm';
   box.innerHTML = kind === 'plan' ? printPlan(p) : printReport(p);

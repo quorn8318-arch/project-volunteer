@@ -188,6 +188,123 @@
   }
   const b64bytes = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 
+  /* 그림 XML(크기 W×H, BinData 이름 ref) */
+  const picXml = (ref, W, H) => `<hp:pic id="${id()}" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${id()}" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${W}" height="${H}"/><hp:curSz width="0" height="0"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="0" centerY="0" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hc:img binaryItemIDRef="${ref}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${W}" y="0"/><hc:pt2 x="${W}" y="${H}"/><hc:pt3 x="0" y="${H}"/></hp:imgRect><hp:imgClip left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="0" dimheight="0"/><hp:effects/><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>활동 사진</hp:shapeComment></hp:pic>`;
+
+  function hpf(t, title, images) {
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    return t.hpfOpen + `<opf:metadata><opf:title>${x(title)}</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">프로젝트 봉사</opf:meta><opf:meta name="CreatedDate" content="text">${now}</opf:meta><opf:meta name="ModifiedDate" content="text">${now}</opf:meta></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>`
+      + images.map(im => `<opf:item id="${im.ref}" href="${im.name}" media-type="image/${im.ext}" isEmbeded="1"/>`).join('')
+      + `<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`;
+  }
+  function pack(t, header, section, title, images) {
+    const enc = new TextEncoder(), s = v => enc.encode(v);
+    return zip([
+      { name: 'mimetype', bytes: s('application/hwp+zip') },
+      { name: 'version.xml', bytes: s(t.version) },
+      { name: 'Contents/header.xml', bytes: s(header) },
+      ...images.map(im => ({ name: im.name, bytes: b64bytes(im.b64) })),
+      { name: 'Contents/section0.xml', bytes: s(section) },
+      { name: 'Preview/PrvText.txt', bytes: s(title) },
+      { name: 'settings.xml', bytes: s(t.settings) },
+      { name: 'META-INF/container.rdf', bytes: s(t.rdf) },
+      { name: 'Contents/content.hpf', bytes: s(hpf(t, title, images)) },
+      { name: 'META-INF/container.xml', bytes: s(t.container) },
+      { name: 'META-INF/manifest.xml', bytes: s(t.manifest) },
+    ]);
+  }
+
+  /* 「학생주도 프로젝트 봉사활동 운영 보고서」 양식(표 하나)을 채운다.
+     d = { title, name, members, period, records:[{head, place, lines:[]}], photos:[{src, w, h, caption}], result:[], feel:[] }
+     사진은 개수에 맞춰 한 줄에 1~3장씩 칸을 나눠 넣는다. */
+  window.reportFormHwpx = function (d) {
+    const t = T(), R = t.rep;
+    uid = 2000;
+    const images = [];
+    // 양식의 서식 번호(운영보고서-양식.hwpx header.xml 기준)
+    const BFt = 8, BFlab = 9, BFin = 6, BFr = 5;
+    const C0 = 7, Cn = 11, Cb = 15, Ct = 22, Cl = 14;
+    const label = 7565, inner = 40311, sub = [6719, 6718, 6719, 6718, 6719, 6718];
+    const W = [label, ...sub];
+    const P = (text, pp, cp) => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${text === '' ? '<hp:t/>' : `<hp:t>${x(text)}</hp:t>`}</hp:run></hp:p>`;
+    const rows = []; let r = 0;
+    const cell = (c, cs, rs, h, bf, body, va = 'CENTER') => {
+      const w = W.slice(c, c + cs).reduce((a, b) => a + b, 0);
+      return { r, xml: `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="${va}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${body}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cs}" rowSpan="${rs}"/><hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`, h };
+    };
+    const heights = [];
+    const row = (h, cells) => { rows.push(cells.map(c => c.xml).join('')); heights.push(h); r++; };
+
+    row(2168, [cell(0, 7, 1, 2168, BFt, P(d.title, 20, Ct))]);
+    row(2505, [cell(0, 1, 1, 2505, BFlab, P('프로젝트명', 20, C0)), cell(1, 6, 1, 2505, BFr, P(d.name, 21, C0))]);
+    row(2739, [cell(0, 1, 1, 2739, BFlab, P('인적사항', 20, C0)), cell(1, 6, 1, 2739, BFr, P(d.members, 28, Cn))]);
+
+    // 사진 줄 나누기: 1~3장은 한 줄, 4장은 2+2, 그 밖은 3장씩(남는 줄은 칸을 넓힌다)
+    const ph = d.photos || [];
+    let per = [];
+    if (!ph.length) per = [3];
+    else if (ph.length <= 3) per = [ph.length];
+    else if (ph.length === 4) per = [2, 2];
+    else { let n = ph.length; while (n > 0) { per.push(Math.min(3, n)); n -= 3; } if (per[per.length - 1] === 1 && per.length > 1) { per[per.length - 2] = 2; per[per.length - 1] = 2; } }
+    const span = 2 + per.length * 2;   // 활동 기간 + 활동 내역 + (사진 + 설명) × 줄 수
+
+    const recBody = (d.records || []).flatMap((rc, i) => [
+      ...(i ? [P('', 26, Cn)] : []),
+      P(rc.head, 26, Cb),
+      P(` • 장소: ${rc.place || ''}`, 26, Cn),
+      P(' • 내용', 26, Cn),
+      ...rc.lines.map(l => P(`   - ${l}`, 26, Cn)),
+    ]).join('') || P('', 26, Cn);
+
+    const startR = r;
+    row(2320, [cell(0, 1, span, 0, BFlab, P('활동 내용', 20, C0)), cell(1, 1, 1, 2320, BFin, P('활동 기간', 22, Cl)), cell(2, 5, 1, 2320, BFr, P(d.period, 23, Cn))]);
+    row(6000, [cell(1, 6, 1, 6000, BFr, recBody, 'TOP')]);
+    let k = 0;
+    per.forEach(n => {
+      const cs = 6 / n;
+      const maxH = Math.round((n === 1 ? 75 : n === 2 ? 55 : 40) * MM);
+      const picRow = [], capRow = [];
+      let rowH = 0;
+      const items = [];
+      for (let j = 0; j < n; j++) {
+        const p = ph[k++];
+        const cw = sub.slice(j * cs, j * cs + cs).reduce((a, b) => a + b, 0) - 1300;
+        let pw = 0, phh = 0, ref = '';
+        if (p) {
+          const m = String(p.src).match(/^data:image\/(jpe?g|png|gif|bmp);base64,(.+)$/i);
+          if (m) {
+            const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+            ref = 'image' + (images.length + 1);
+            images.push({ name: `BinData/${ref}.${ext}`, ref, ext, b64: m[2] });
+            pw = cw; phh = Math.round(cw * (p.h || 3) / (p.w || 4));
+            if (phh > maxH) { phh = maxH; pw = Math.round(maxH * (p.w || 4) / (p.h || 3)); }
+          }
+        }
+        rowH = Math.max(rowH, (phh || Math.round(32 * MM)) + 600);
+        items.push({ j, p, ref, pw, phh });
+      }
+      items.forEach(({ j, p, ref, pw, phh }) => {
+        const bf = j === n - 1 ? BFr : BFin;
+        const body = ref ? `<hp:p id="0" paraPrIDRef="24" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cn}">${picXml(ref, pw, phh)}<hp:t/></hp:run></hp:p>` : P(p ? '' : '활동 사진', 24, Cn);
+        picRow.push(cell(1 + j * cs, cs, 1, rowH, bf, body));
+      });
+      row(rowH, picRow);
+      items.forEach(({ j, p }) => capRow.push(cell(1 + j * cs, cs, 1, 1800, j === n - 1 ? BFr : BFin, P(p ? p.caption || '' : '사진 내용 설명', 24, Cn))));
+      row(1800, capRow);
+    });
+    const resBody = [P('○ 실천 결과', 0, Cb), ...(d.result.length ? d.result : ['']).map(l => P(`  - ${l}`, 0, Cn)),
+      P('○ 실천 후 느낀점', 0, Cb), ...(d.feel.length ? d.feel : ['']).map(l => P(`  - ${l}`, 0, Cn))].join('');
+    row(8000, [cell(0, 1, 1, 8000, BFlab, P('실천 결과', 20, C0) + P('및', 20, C0) + P('느낀점', 20, C0)), cell(1, 6, 1, 8000, BFr, resBody, 'TOP')]);
+    // rowspan 칸(활동 내용)의 높이 = 걸친 줄 높이의 합
+    let spanH = 0; for (let i = startR; i < startR + span; i++) spanH += heights[i];
+    rows[startR] = rows[startR].replace('<hp:cellSz width="7565" height="0"/>', `<hp:cellSz width="7565" height="${spanH}"/>`);
+
+    const H = heights.reduce((a, b) => a + b, 0), TW = label + inner;
+    const tbl = `<hp:tbl id="${id()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="7" cellSpacing="0" borderFillIDRef="7" noAdjust="0"><hp:sz width="${TW}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>${rows.map(x => `<hp:tr>${x}</hp:tr>`).join('')}</hp:tbl>`;
+    const section = R.secOpen + `<hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${Cn}">${R.secpr}${tbl}<hp:t/></hp:run></hp:p></hs:sec>`;
+    return pack(t, R.header, section, d.title + ' - ' + d.name, images);
+  };
+
   /* root: 인쇄용 HTML이 들어 있는 요소. title: 문서 제목 */
   window.htmlToHwpx = function (root, title) {
     const t = T(); if (!t) throw new Error('한글 서식 파일을 불러오지 못했습니다.');
